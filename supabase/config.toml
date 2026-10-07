@@ -1,0 +1,61 @@
+project_id = "enynfmlvgwnnnoveovni"
+
+[functions.refresh-prices]
+verify_jwt = false
+
+[functions.pixabay-music]
+verify_jwt = false
+
+[functions.fetch-product-details]
+verify_jwt = false
+
+[functions.ai-post-skill]
+verify_jwt = false
+
+[functions.ai-rewrite-product]
+verify_jwt = false
+
+[functions.ai-enhance-image]
+verify_jwt = false
+
+[functions.share-product]
+verify_jwt = false
+
+[functions.ai-shopping-search]
+verify_jwt = false
+
+[functions.ai-visualize]
+verify_jwt = false
+
+[functions.breakdown-scene-to-shots]
+verify_jwt = false
+
+[functions.canvas-suggest-prompt]
+verify_jwt = false
+
+[functions.generate-previz-fal]
+verify_jwt = false
+
+[functions.check-fal-status]
+verify_jwt = false
+
+[functions.analyze-subject-region]
+verify_jwt = false
+
+[functions.support-chat]
+verify_jwt = false
+
+[functions.cd-api]
+verify_jwt = false
+
+[functions.deeplink]
+verify_jwt = false
+
+[functions.printify-fulfill]
+verify_jwt = false
+
+[functions.make-reel]
+verify_jwt = false
+
+[functions.make-reel-callback]
+verify_jwt = false

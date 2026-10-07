@@ -1,0 +1,483 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ExternalLink, ShoppingBag, Star, Shirt, Sofa } from "lucide-react";
+import type { ProcessedProduct } from "@/lib/productHelpers";
+import { useCurrency } from "@/hooks/useCurrency";
+import { trackAffiliateClick } from "@/hooks/useData";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
+import WishlistButton from "@/components/WishlistButton";
+import ShareDialog from "@/components/ShareDialog";
+import ProductInteractions from "@/components/ProductInteractions";
+import VisualizeDialog, { type VisualizeMode } from "@/components/VisualizeDialog";
+import { visualizeCapability } from "@/lib/visualize";
+import { useCardConfig, RATIO_CLASS, CLAMP_CLASS } from "@/lib/cardConfig";
+import { productShareUrl } from "@/lib/shareUrl";
+import { useCart } from "@/hooks/useCart";
+import { useToast } from "@/hooks/use-toast";
+
+interface DealCardProps {
+  product: ProcessedProduct;
+  index?: number;
+  curatorName?: string;
+  curatorSlug?: string;
+  ownerId?: string | null;
+  showBadge?: "new" | "saved" | null;
+  savedCount?: number;
+  homePresentation?: "standard" | "feature";
+  highlighted?: boolean;
+}
+
+// Cached curator map so cards can display "by <curator>"
+const useCuratorMap = () => {
+  return useQuery({
+    queryKey: ["curator-map"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("subadmin_profiles")
+        .select("user_id, display_name, shop_slug");
+      const map: Record<string, { name: string; slug: string }> = {};
+      (data || []).forEach((r: any) => {
+        map[r.user_id] = { name: r.display_name, slug: r.shop_slug };
+      });
+      return map;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+const buildHighlightedSalesCopy = (product: ProcessedProduct) => {
+  const storedCopy = (product.fullDescription || product.shortDescription || "").trim();
+  if (storedCopy.length >= 300) return storedCopy;
+
+  const productName = product.title.replace(/\s+/g, " ").trim();
+  const category = product.category && product.category !== "Uncategorized"
+    ? product.category.toLowerCase()
+    : "everyday";
+  const brandLead = product.brand ? ` from ${product.brand}` : "";
+  const valueLead = product.discountPercent > 0
+    ? ` With a current saving of ${product.discountPercent}%, it offers a timely way to shop with value in mind.`
+    : "";
+  const salesCopy = `${productName}${brandLead} is a curated ${category} find selected for shoppers who value useful details, confident design, and everyday practicality.${valueLead} Explore how it could fit your space or routine, then open the product page to review current specifications, availability, and purchase options.`;
+
+  return storedCopy ? `${storedCopy} ${salesCopy}` : salesCopy;
+};
+
+const DealCard = ({
+  product,
+  index = 0,
+  curatorName,
+  curatorSlug,
+  ownerId,
+  showBadge = null,
+  savedCount,
+  homePresentation,
+  highlighted = false,
+}: DealCardProps) => {
+  const { formatPrice } = useCurrency();
+  const navigate = useNavigate();
+  const { add } = useCart();
+  const { toast } = useToast();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [visualizeMode, setVisualizeMode] = useState<VisualizeMode | null>(null);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const { data: curatorMap } = useCuratorMap();
+  const cfg = useCardConfig();
+  const auto = visualizeCapability(product.title, product.category, product.tags);
+  const capability =
+    product.visualizeMode === "off"
+      ? { tryOn: false, room: false }
+      : product.visualizeMode === "tryon"
+        ? { tryOn: true, room: false }
+        : product.visualizeMode === "room"
+          ? { tryOn: false, room: true }
+          : auto;
+
+  useEffect(() => {
+    if (!shareOpen || whatsappUrl) return;
+    supabase
+      .from("admin_settings")
+      .select("value")
+      .eq("key", "whatsapp_group_url")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) setWhatsappUrl(data.value);
+      });
+  }, [shareOpen, whatsappUrl]);
+
+  const bestListing = product.listings.reduce(
+    (best, l) => (!best || l.price < best.price ? l : best),
+    product.listings[0],
+  );
+
+  const isOwnStore = product.storeType === "own";
+
+  const goToAmazon = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isOwnStore) {
+      const { replaced } = add({
+        productId: product.id,
+        title: product.title,
+        image: product.image,
+        price: product.bestPrice,
+        ownerId: product.ownerId,
+      });
+      if (replaced) {
+        toast({ title: "Bag updated", description: "Your bag now holds items from this store only." });
+      }
+      navigate("/cart");
+      return;
+    }
+    if (!bestListing) return;
+    await trackAffiliateClick(bestListing.id, product.id);
+    if (bestListing.affiliateUrl && bestListing.affiliateUrl !== "#") {
+      window.open(bestListing.affiliateUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  const goToProductPage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigate(`/product/${product.id}`);
+  };
+
+  const openShare = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setShareOpen(true);
+  };
+
+  const shareLink = productShareUrl(product.id);
+  const amazonListing =
+    product.listings.find(
+      (l) => /amazon/i.test(l.platform) || /amazon|amzn/i.test(l.affiliateUrl || ""),
+    ) || bestListing;
+
+  const discountTxt = product.discountPercent > 0 ? `${product.discountPercent}% OFF — ` : "";
+  const priceLine =
+    product.originalPrice > product.bestPrice
+      ? `(${discountTxt}was ${formatPrice(product.originalPrice)})`
+      : "";
+  const saveLine =
+    product.originalPrice > product.bestPrice
+      ? `\n💰 You save ${formatPrice(product.originalPrice - product.bestPrice)}`
+      : "";
+  const richText = `🔥 ${product.title}\n\n💥 Now ONLY ${formatPrice(product.bestPrice)} ${priceLine}${saveLine}\n\n🛒 Grab the deal:\n👉 ${shareLink}`;
+
+  // Curator lookup
+  const resolved =
+    (ownerId && curatorMap?.[ownerId]) ||
+    (curatorName ? { name: curatorName, slug: curatorSlug || "" } : null);
+  const curator = resolved || { name: "ShopNyraHomeCo", slug: "shopnyrahomeco" };
+
+  const platform = amazonListing?.platform || "Amazon";
+  const rating = product.rating || amazonListing?.rating || 0;
+  const reviewCount = product.reviewCount || amazonListing?.reviewCount || 0;
+  const formattedReviews =
+    reviewCount >= 1000 ? `${(reviewCount / 1000).toFixed(1)}K` : `${reviewCount}`;
+  const showHighlightedDescription = highlighted || homePresentation === "feature";
+  const storedHighlightedDescription = (product.fullDescription || product.shortDescription || "").trim();
+  const { data: aiSalesArticle } = useQuery({
+    queryKey: ["highlighted-sales-article", product.id, storedHighlightedDescription],
+    enabled: showHighlightedDescription && storedHighlightedDescription.length < 300,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("ai-rewrite-product", {
+        body: {
+          mode: "description",
+          title: product.title,
+          description: storedHighlightedDescription,
+          tone: "premium editorial, persuasive, sophisticated, factual, and concise",
+          instruction: "Write 80 to 110 words for a highlighted ecommerce product card. Lead with shopper benefits, use only facts present in the title or description, avoid unsupported claims, and return one polished paragraph.",
+        },
+      });
+      if (error || data?.error) throw error || new Error(data.error);
+      return (data?.result || "").trim();
+    },
+  });
+  const highlightedDescription = showHighlightedDescription
+    ? aiSalesArticle || buildHighlightedSalesCopy(product)
+    : "";
+  const descriptionNeedsExpansion = highlightedDescription.length > 360;
+  const visibleDescription =
+    descriptionNeedsExpansion && !descriptionExpanded
+      ? `${highlightedDescription.slice(0, 360).trimEnd()}…`
+      : highlightedDescription;
+  const cardRadius = Math.min(cfg.cornerRadius || 8, 12);
+
+  return (
+    <div
+      onClick={goToProductPage}
+      className={`deal-card ${homePresentation ? `home-deal-card home-deal-card--${homePresentation}` : ""} cursor-pointer group flex flex-col w-[180px] sm:w-[220px] md:w-auto shrink-0 snap-start overflow-hidden border border-[#E5E5E5] bg-white p-2 ${
+        cfg.cardStyle === "shadow" ? "shadow-lg" : ""
+      }`}
+      style={{ borderRadius: `${cardRadius}px` }}
+    >
+      {/* Editorial full-bleed image tile */}
+      <div
+        className={`deal-card__media relative ${RATIO_CLASS[cfg.imageRatio]} ${homePresentation ? "min-h-0 flex-1" : ""} overflow-hidden bg-white`}
+        style={{ borderRadius: `${cardRadius}px` }}
+      >
+        {product.isHidden && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70">
+            <span className="text-[10px] uppercase tracking-[0.24em] text-foreground border border-foreground/40 px-3 py-1 bg-background">
+              Expired
+            </span>
+          </div>
+        )}
+        <img
+          src={product.image}
+          alt={product.title}
+          className={`w-full h-full object-cover ${cfg.imageZoomOnHover ? "group-hover:scale-[1.04]" : ""} transition-transform duration-[900ms] ease-out ${
+            product.isHidden ? "grayscale opacity-70" : ""
+          }`}
+          loading="lazy"
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = "/placeholder.svg";
+          }}
+        />
+
+        {/* Bottom overlay wash — appears on hover, holds the CTA */}
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+        {/* Top-left NEW / saved / discount marks */}
+        {showBadge === "new" && cfg.showNewBadge && (
+          <span
+            style={{ backgroundColor: cfg.badgeBg, color: cfg.badgeText }}
+            className="absolute top-3 left-3 text-[9px] font-bold uppercase tracking-[0.22em] px-2.5 py-1">
+            New
+          </span>
+        )}
+        {showBadge === "saved" && typeof savedCount === "number" && (
+          <span className="absolute top-3 left-3 bg-white/95 text-foreground text-[10px] font-semibold px-2.5 py-1 flex items-center gap-1">
+            <span className="text-primary">♥</span> {savedCount}
+          </span>
+        )}
+        {!showBadge && !product.isHidden && product.discountPercent > 0 && cfg.showDiscountBadge && (
+          <span
+            style={{ backgroundColor: cfg.badgeBg, color: cfg.badgeText }}
+            className="absolute top-3 left-3 text-[10px] font-bold tracking-wider px-2.5 py-1">
+            −{product.discountPercent}%
+          </span>
+        )}
+
+        {/* Wishlist — top right */}
+        {cfg.showWishlist && (
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <WishlistButton productId={product.id} />
+          </div>
+        )}
+
+        {homePresentation === "feature" && (
+          <div className="home-feature-story pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/75 via-black/30 to-transparent px-7 pb-7 pt-24 text-right text-white lg:block">
+            <p className="ml-auto max-w-[12ch] font-display text-[clamp(1.9rem,2.7vw,3.4rem)] italic leading-[0.92] tracking-tight">
+              Fresh Feed spotlight.
+            </p>
+            <p className="ml-auto mt-3 max-w-[24ch] text-[10px] uppercase tracking-[0.18em] text-white/85">
+              {product.brand || "A style worth discovering."}
+            </p>
+          </div>
+        )}
+
+        {/* Hover CTA over image */}
+        {cfg.showHoverCta && (
+        <button
+          onClick={goToAmazon}
+          className="deal-card-editorial-action hidden md:block absolute left-1/2 bottom-4 -translate-x-1/2 px-5 py-2.5 rounded-full bg-white text-black text-[10px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 whitespace-nowrap"
+        >
+          {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
+        </button>
+        )}
+      </div>
+
+      {/* Editorial info block — serif title, curator italic byline */}
+      <div className={`${homePresentation ? "pt-2.5 md:pt-3" : "pt-4 md:pt-5"} px-0.5 flex flex-col ${homePresentation ? "" : "flex-1"}`}>
+        {cfg.showBrand && product.brand && (() => {
+          const inner = product.brandLogo ? (
+            <img
+              src={product.brandLogo}
+              alt={`${product.brand} logo`}
+              loading="lazy"
+              className="h-4 md:h-5 w-auto max-w-[90px] object-contain object-left opacity-80"
+            />
+          ) : (
+            <span className="text-[9.5px] md:text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+              {product.brand}
+            </span>
+          );
+          return product.brandSlug ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/brand/${product.brandSlug}`);
+              }}
+              className="mb-1 flex items-center hover:opacity-100 transition-opacity"
+              aria-label={product.brand}
+            >
+              {inner}
+            </button>
+          ) : (
+            <span className="mb-1 flex items-center">{inner}</span>
+          );
+        })()}
+
+        {cfg.showTitle && (
+          <h3 className={`deal-card-editorial-copy deal-card-editorial-title text-[11px] md:text-[12px] text-foreground leading-relaxed ${CLAMP_CLASS[cfg.titleLines] || "line-clamp-2"} font-normal`}>
+            {product.title}
+          </h3>
+        )}
+
+
+        {/* Curator byline */}
+        {cfg.showCurator && (curator.slug ? (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/shop/${curator.slug}`);
+            }}
+            className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground hover:text-foreground transition-colors"
+          >
+            curated by <span>{curator.name}</span>
+          </button>
+        ) : (
+          <p className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground">
+            curated by {curator.name}
+          </p>
+        ))}
+
+        {/* Price row — minimal, ShopMy-style */}
+        <div className="price-typography mt-2.5 flex items-baseline gap-2">
+          {cfg.showPrice && (
+            <span className="text-[13px] md:text-[14px] font-semibold text-foreground tracking-tight">
+              {product.bestPrice > 0 ? formatPrice(product.bestPrice) : "View"}
+            </span>
+          )}
+          {cfg.showOriginalPrice && product.originalPrice > product.bestPrice && (
+            <span className="text-[11px] text-muted-foreground line-through">
+              {formatPrice(product.originalPrice)}
+            </span>
+          )}
+          {cfg.showRating && rating > 0 && (
+            <span className="ml-auto inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
+              <Star className="h-3 w-3 fill-current" />
+              <span className="text-foreground/80">{rating.toFixed(1)}</span>
+              {reviewCount > 0 && <span>({formattedReviews})</span>}
+            </span>
+          )}
+        </div>
+
+        {/* Mobile persistent CTA */}
+        {cfg.showMobileCta && !homePresentation && (
+        <button
+          onClick={goToAmazon}
+          className="deal-card-editorial-action mt-3 md:hidden w-full text-[9px] py-2.5 border border-foreground text-foreground hover:bg-foreground hover:text-background transition-colors"
+        >
+          {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
+        </button>
+        )}
+
+        {/* AI preview options */}
+        {cfg.showVisualize && !homePresentation && (capability.tryOn || capability.room) && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setVisualizeMode(capability.tryOn ? "tryon" : "room");
+            }}
+            className="deal-card-editorial-action mt-2 w-full flex items-center justify-center gap-2 text-[9px] py-2.5 border border-foreground/25 text-foreground hover:bg-secondary/60 transition-colors"
+          >
+            {capability.tryOn ? (
+              <>
+                <Shirt className="h-3.5 w-3.5" /> Try On
+              </>
+            ) : (
+              <>
+                <Sofa className="h-3.5 w-3.5" /> View in Room
+              </>
+            )}
+          </button>
+        )}
+
+        {homePresentation && (
+          <div className="home-card-action deal-card-editorial-action mt-3 grid w-full grid-cols-1 border-t border-[#E5E5E5] bg-[#F7F7F5] text-[9px] text-foreground sm:grid-cols-[1fr_auto]">
+            <button
+              onClick={(event) => void goToAmazon(event)}
+              className="flex min-w-0 items-center justify-center gap-2 px-2 py-2.5 transition-colors hover:bg-[#EEEEEB]"
+            >
+              {isOwnStore ? <ShoppingBag className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
+              {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
+            </button>
+            {cfg.showVisualize && (capability.tryOn || capability.room) && (
+              <button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setVisualizeMode(capability.tryOn ? "tryon" : "room");
+                }}
+                className="flex items-center justify-center gap-1.5 border-t border-[#E5E5E5] px-2 py-2.5 transition-colors hover:bg-[#EEEEEB] sm:border-l sm:border-t-0"
+                aria-label={capability.tryOn ? "Try On" : "View in Room"}
+              >
+                {capability.tryOn ? <Shirt className="h-3.5 w-3.5" /> : <Sofa className="h-3.5 w-3.5" />}
+                <span className="sm:hidden">{capability.tryOn ? "Try On" : "View in Room"}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {showHighlightedDescription && highlightedDescription && (
+          <p className="mt-3 flex-1 border-t border-foreground/10 pt-3 text-[12px] leading-[1.55] text-muted-foreground">
+            {visibleDescription}
+            {descriptionNeedsExpansion && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setDescriptionExpanded((expanded) => !expanded);
+                  }}
+                  className="font-semibold text-foreground underline decoration-foreground/35 underline-offset-2 hover:decoration-foreground"
+                  aria-expanded={descriptionExpanded}
+                >
+                  {descriptionExpanded ? "Less" : "More"}
+                </button>
+              </>
+            )}
+          </p>
+        )}
+
+
+        <div className={`${homePresentation ? "mt-1.5" : "mt-auto"} pt-2`}>
+          <ProductInteractions
+            productId={product.id}
+            productTitle={product.title}
+            onShare={openShare}
+            showLikes={cfg.showLikes}
+            showComments={cfg.showComments}
+            showShare={cfg.showShare}
+          />
+        </div>
+      </div>
+
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        title={product.title}
+        productPageUrl={shareLink}
+        amazonUrl={amazonListing?.affiliateUrl || null}
+            productId={product.id}
+        whatsappRichText={richText}
+      />
+
+      {visualizeMode && (
+        <VisualizeDialog
+          open={!!visualizeMode}
+          onOpenChange={(v) => !v && setVisualizeMode(null)}
+          mode={visualizeMode}
+          productImage={product.image}
+          productTitle={product.title}
+        />
+      )}
+    </div>
+  );
+};
+
+export default DealCard;

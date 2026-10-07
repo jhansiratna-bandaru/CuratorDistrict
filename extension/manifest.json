@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Curator District — Product Importer",
+  "version": "1.9.0",
+  "description": "In-page Amazon sidebar to import products into your Curator District shop with AI rewrite, image enhance, Pinterest/IG social studio, and bulk mode. Works for admins and sub-admin curators.",
+  "permissions": ["activeTab", "storage", "tabs", "scripting"],
+  "host_permissions": [
+    "https://enynfmlvgwnnnoveovni.supabase.co/*",
+    "https://www.amazon.com/*",
+    "https://www.amazon.in/*",
+    "https://amzn.to/*",
+    "https://*.amazon.com/*",
+    "https://*.amazon.in/*",
+    "https://*.amazon.co.uk/*",
+    "https://*.amazon.ca/*",
+    "https://*.amazon.de/*",
+    "https://*.amazon.ae/*",
+    "https://*.amazon.com.au/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.amazon.com/*",
+        "https://*.amazon.in/*",
+        "https://*.amazon.co.uk/*",
+        "https://*.amazon.ca/*",
+        "https://*.amazon.de/*",
+        "https://*.amazon.ae/*",
+        "https://*.amazon.com.au/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["popup.html", "social.html", "popup.css", "social.css", "popup.js", "social.js", "icon.png"],
+      "matches": [
+        "https://*.amazon.com/*",
+        "https://*.amazon.in/*",
+        "https://*.amazon.co.uk/*",
+        "https://*.amazon.ca/*",
+        "https://*.amazon.de/*",
+        "https://*.amazon.ae/*",
+        "https://*.amazon.com.au/*"
+      ]
+    }
+  ],
+  "action": {
+    "default_title": "Curator District Importer",
+    "default_icon": {
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "icons": {
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}

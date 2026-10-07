@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Curator District Importer</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <img src="icon.png" width="20" height="20" alt="" />
+      <span>Curator District <b>Importer</b></span>
+    </div>
+    <div class="hdrRight">
+      <button id="openSocial" class="link hidden" title="Open Social Studio">🎬 Social Studio</button>
+      <button id="signOut" class="link hidden">Sign out</button>
+      <button id="detachPanel" class="link hidden" title="Open in its own window">⇱</button>
+      <button id="collapsePanel" class="link hidden" title="Collapse panel">✕</button>
+    </div>
+
+  </header>
+
+  <!-- LOGIN -->
+  <section id="loginView" class="view">
+    <h2>Sign in</h2>
+    <label>Email
+      <input id="email" type="email" autocomplete="username" placeholder="you@example.com" />
+    </label>
+    <label>Password
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+    </label>
+    <button id="loginBtn" class="primary">Sign in</button>
+    <p id="loginError" class="error"></p>
+    <p class="muted small">Admins &amp; sub-admins (curators) can both sign in. Sub-admins add products directly into their own shop.</p>
+  </section>
+
+  <!-- APP -->
+  <section id="appView" class="view hidden">
+    <p id="shopBadge" class="shopBadge hidden"></p>
+
+    <nav class="tabs">
+      <button data-tab="single" class="tab active">Single</button>
+      <button data-tab="bulk" class="tab">Bulk</button>
+    </nav>
+
+    <div class="storeBar">
+      <label class="storeLabel">
+        <span>Amazon Store / Tracking ID <em class="muted small">(your affiliate tag)</em></span>
+        <div class="row">
+          <input id="storeId" type="text" placeholder="yourtag-20" />
+          <button id="saveStoreId" class="ghost small" title="Save tag">Save</button>
+        </div>
+      </label>
+    </div>
+
+    <!-- SINGLE -->
+    <div id="tab-single" class="tab-panel">
+      <div class="row">
+        <input id="url" type="url" placeholder="Paste Amazon or any product URL" />
+        <button id="useCurrentTab" class="ghost" title="Use current tab URL">Tab</button>
+      </div>
+      <button id="fetchBtn" class="primary">Auto-fetch details</button>
+
+      <div id="editor" class="hidden">
+        <label>Title
+          <div class="row">
+            <input id="f_title" type="text" />
+            <button class="ghost small" data-ai="title">✨</button>
+          </div>
+        </label>
+
+        <label>Short description
+          <div class="row">
+            <textarea id="f_desc" rows="3"></textarea>
+          </div>
+          <button class="ghost small" data-ai="description">✨ Rewrite</button>
+        </label>
+
+        <div class="grid2">
+          <label>Price
+            <input id="f_price" type="number" step="0.01" />
+          </label>
+          <label>MRP / Original
+            <input id="f_original" type="number" step="0.01" />
+          </label>
+        </div>
+
+        <label>Category
+          <select id="f_category"><option value="">— none —</option></select>
+        </label>
+
+        <label>Brand
+          <select id="f_brand"><option value="">— none —</option></select>
+        </label>
+
+        <label>Collection
+          <select id="f_collection"><option value="">— none —</option></select>
+        </label>
+
+
+        <label>Main image URL
+          <input id="f_image" type="url" />
+        </label>
+        <div id="imageGallery" class="gallery"></div>
+
+        <details>
+          <summary>✨ AI-enhance selected image</summary>
+          <label>Which image?</label>
+          <div id="enhancePicker" class="thumbPicker"></div>
+          <img id="enhancePreview" class="enhancePreview hidden" alt="Selected image preview" />
+          <label>Prompt
+            <div id="promptPresets" class="promptPresets"></div>
+            <textarea id="enhancePrompt" rows="3" placeholder="Improve lighting/background only; keep the exact same product…"></textarea>
+          </label>
+          <button id="enhanceBtn" class="ghost">Enhance</button>
+        </details>
+
+        <label>Custom slug (optional)
+          <div class="aiRow" style="display:flex;gap:6px;align-items:center;">
+            <input id="f_slug" type="text" placeholder="my-product" style="flex:1;" />
+            <button id="aiSlugBtn" class="ghost small" type="button" title="AI-shorten slug">✨ AI</button>
+          </div>
+          <small style="opacity:.6;font-size:11px;">Short, memorable, 2–4 words.</small>
+        </label>
+
+        <button id="saveBtn" class="primary">Save product</button>
+      </div>
+    </div>
+
+    <!-- BULK -->
+    <div id="tab-bulk" class="tab-panel hidden">
+      <label>URLs (one per line)
+        <textarea id="bulkUrls" rows="6" placeholder="https://www.amazon.in/dp/..."></textarea>
+      </label>
+      <label class="checkbox">
+        <input id="bulkReview" type="checkbox" />
+        Review each before saving (otherwise save as draft immediately)
+      </label>
+      <button id="bulkStart" class="primary">Start import</button>
+      <div id="bulkLog" class="log"></div>
+    </div>
+
+    <!-- AI POST & PUBLISH (after a product is saved) -->
+    <div id="postBar" class="hidden" style="margin-top:10px;padding:10px;border:1px solid rgba(0,0,0,.1);border-radius:10px;background:#fff;">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Product saved ✅</div>
+      <div id="postBarTitle" style="font-size:11px;opacity:.7;margin-bottom:8px;"></div>
+      <button id="postBtn" class="primary" style="width:100%;">🚀 AI Post &amp; Publish</button>
+      <small style="display:block;margin-top:6px;opacity:.6;font-size:11px;">Uses your admin Post Settings (caption, overlay, platforms).</small>
+    </div>
+
+    <p id="status" class="status"></p>
+  </section>
+  <div id="hoverPreview"><img alt="" /></div>
+
+  <!-- Full-panel AI Post & Publish preview -->
+  <div id="postModal" class="hidden" style="position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.1);">
+      <strong style="font-size:12px;">AI Post &amp; Publish</strong>
+      <button id="postModalClose" class="ghost small" type="button">✕ Close</button>
+    </div>
+    <iframe id="postFrame" title="AI Post and Publish" style="flex:1;width:100%;border:0;" allow="clipboard-write"></iframe>
+  </div>
+</body>
+
+<script src="popup.js"></script>
+</html>

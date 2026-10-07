@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Curator District — Smart Collection, Curated by people. Linked for you.</title>
+    <meta name="description" content="Curator District — handpicked deals & discounts on top products. Smart collection. Bigger savings. Curated for you." />
+    <meta name="author" content="Curator District" />
+    <meta name="theme-color" content="#1E3A8A" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Curator District — Smart Collection, Curated by people. Linked for you." />
+    <meta property="og:description" content="Handpicked deals & discounts on top products. Smart collection. Bigger savings. Curated for you." />
+    <meta property="og:image" content="/favicon.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Curator District — Smart Collection, Curated by people. Linked for you." />
+    <meta name="twitter:description" content="Handpicked deals & discounts on top products. Smart collection. Bigger savings. Curated for you." />
+    <meta name="twitter:image" content="/favicon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Fast-path URL masking: when a shared link includes ?go=1, resolve the
+      // product's Amazon affiliate URL directly from the backend and redirect
+      // before React even mounts. Falls through to the SPA on failure.
+      (function () {
+        try {
+          var p = new URLSearchParams(window.location.search);
+          if (p.get("go") !== "1") return;
+          var path = window.location.pathname.replace(/^\/+|\/+$/g, "").split("/");
+          // Supports /product/:id and /:slug
+          var key = path[0] === "product" ? path[1] : path[0];
+          if (!key) return;
+          var SUPA = "https://enynfmlvgwnnnoveovni.supabase.co";
+          var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVueW5mbWx2Z3dubm5vdmVvdm5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3ODM2MzEsImV4cCI6MjA4NjM1OTYzMX0.E71kfJSCxMDotWupUHEV8WZvv0hg-L9a_CTaWpO6jss";
+          var uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          var filter = uuidRe.test(key) ? ("id=eq." + key) : ("slug=eq." + encodeURIComponent(key));
+          var url = SUPA + "/rest/v1/products?select=id,platform_listings(id,price,affiliate_url,platform)&" + filter + "&limit=1";
+          document.documentElement.style.background = "#0b1d4d";
+          fetch(url, { headers: { apikey: ANON, Authorization: "Bearer " + ANON } })
+            .then(function (r) { return r.json(); })
+            .then(function (rows) {
+              var prod = rows && rows[0];
+              var listings = (prod && prod.platform_listings) || [];
+              if (!listings.length) return;
+              var amazon = listings.filter(function (l) {
+                return /amazon/i.test(l.platform || "") || /amazon|amzn/i.test(l.affiliate_url || "");
+              })[0] || listings.sort(function (a, b) { return a.price - b.price; })[0];
+              if (!amazon || !amazon.affiliate_url || amazon.affiliate_url === "#") return;
+              // Fire-and-forget click tracking
+              try {
+                navigator.sendBeacon(
+                  SUPA + "/functions/v1/track-click",
+                  new Blob([JSON.stringify({ listing_id: amazon.id, product_id: prod.id })], { type: "application/json" })
+                );
+              } catch (_) {}
+              window.location.replace(amazon.affiliate_url);
+            })
+            .catch(function () {});
+        } catch (_) {}
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

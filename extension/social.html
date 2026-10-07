@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Curator District — Social Studio</title>
+  <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="social.css" />
+</head>
+<body class="social">
+  <header class="socHdr">
+    <div class="brand">
+      <img src="icon.png" width="22" height="22" alt="" />
+      <span>Social <b>Studio</b></span>
+    </div>
+    <div class="socHdrRight">
+      <div id="connBadges" class="connBadges">
+        <span class="badge" data-p="instagram">📷 IG <em>—</em></span>
+        <span class="badge" data-p="facebook">📘 FB <em>—</em></span>
+        <span class="badge" data-p="tiktok">🎵 TT <em>—</em></span>
+        <span class="badge" data-p="pinterest">📌 PIN <em>—</em></span>
+      </div>
+      <button id="closeBtn" class="link">✕ Close</button>
+    </div>
+  </header>
+
+  <main class="socMain">
+    <!-- LEFT: product list -->
+    <aside class="products">
+      <div class="row">
+        <input id="prodSearch" type="search" placeholder="Search products…" />
+        <button id="reloadProducts" class="ghost small" title="Reload">↻</button>
+      </div>
+      <div id="productGrid" class="productGrid">
+        <div class="loading">Loading products…</div>
+      </div>
+    </aside>
+
+    <!-- RIGHT: composer -->
+    <section class="composer">
+      <div id="empty" class="emptyState">Select a product on the left to start composing.</div>
+
+      <div id="compose" class="hidden">
+        <div class="selectedProd">
+          <img id="selImg" src="" alt="" />
+          <div class="meta">
+            <div id="selTitle" class="title"></div>
+            <div id="selPrice" class="price"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <label class="sectionLabel">Format</label>
+          <div class="chips" id="formatChips">
+            <button class="chip active" data-format="reel">🎬 Reel (9:16 AI video)</button>
+            <button class="chip" data-format="story">✨ Story (9:16)</button>
+            <button class="chip" data-format="carousel">🖼 Carousel (5 slides)</button>
+            <button class="chip" data-format="static">📷 Static image</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <label class="sectionLabel">Push to</label>
+          <div class="chips" id="platformChips">
+            <button class="chip active" data-platform="instagram">Instagram</button>
+            <button class="chip" data-platform="facebook">Facebook</button>
+            <button class="chip" data-platform="tiktok">TikTok</button>
+            <button class="chip" data-platform="pinterest">Pinterest</button>
+          </div>
+        </div>
+
+        <details class="section brief" open>
+          <summary>🎯 Campaign brief</summary>
+          <div class="briefTopBar">
+            <button id="aiFillAllBtn" class="aiAllBtn" type="button">✨ AI fill all fields</button>
+          </div>
+          <div class="grid2">
+            <label>Hook
+              <div class="aiRow">
+                <select id="b_hook">
+                  <option>Question</option><option>Bold claim</option><option>Price drop</option>
+                  <option>Curiosity gap</option><option>Trend hijack</option><option>Problem→solution</option>
+                </select>
+                <button class="aiFieldBtn" data-brief="hook" type="button">✨</button>
+              </div>
+            </label>
+            <label>Tone
+              <div class="aiRow">
+                <select id="b_tone">
+                  <option>Friendly</option><option>Premium</option><option>Funny</option>
+                  <option selected>Hype</option><option>Authoritative</option><option>Minimal</option>
+                </select>
+                <button class="aiFieldBtn" data-brief="tone" type="button">✨</button>
+              </div>
+            </label>
+            <label>Audience
+              <div class="aiRow">
+                <input id="b_audience" type="text" placeholder="Gen-Z & millennial deal hunters" />
+                <button class="aiFieldBtn" data-brief="audience" type="button">✨</button>
+              </div>
+            </label>
+            <label>Urgency
+              <div class="aiRow">
+                <select id="b_urgency">
+                  <option>None</option><option selected>Limited stock</option>
+                  <option>Today only</option><option>Lightning deal</option><option>Ends soon</option>
+                </select>
+                <button class="aiFieldBtn" data-brief="urgency" type="button">✨</button>
+              </div>
+            </label>
+          </div>
+          <label>Key selling points
+            <div class="aiRow">
+              <textarea id="b_sellingPoints" rows="2" placeholder="Waterproof, 40h battery, USB-C fast charge…"></textarea>
+              <button class="aiFieldBtn" data-brief="sellingPoints" type="button">✨</button>
+            </div>
+          </label>
+          <div class="grid2">
+            <label>CTA
+              <div class="aiRow">
+                <input id="b_cta" type="text" placeholder="Tap the link in bio to grab it" />
+                <button class="aiFieldBtn" data-brief="cta" type="button">✨</button>
+              </div>
+            </label>
+            <label>Hashtags
+              <div class="aiRow">
+                <input id="b_hashtags" type="text" placeholder="#deal #amazonfinds" />
+                <button class="aiFieldBtn" data-brief="hashtags" type="button">✨</button>
+              </div>
+            </label>
+          </div>
+          <div class="row inlineChecks">
+            <label class="checkbox"><input id="b_mentionPrice" type="checkbox" checked /> Mention price</label>
+            <label class="checkbox"><input id="b_mentionDiscount" type="checkbox" checked /> Mention discount</label>
+          </div>
+          <div id="briefStatus" class="status"></div>
+        </details>
+
+        <!-- Reel/story controls -->
+        <div id="videoControls" class="section">
+          <div class="grid2">
+            <label>Duration
+              <select id="v_duration">
+                <option value="5" selected>5 seconds</option>
+                <option value="10">10 seconds</option>
+              </select>
+            </label>
+            <label>Video style
+              <select id="v_style">
+                <option value="premium-studio">Premium Studio</option>
+                <option value="lifestyle-warm">Warm Lifestyle</option>
+                <option value="luxury-dark">Luxury Dark</option>
+                <option value="tech-futuristic">Tech Futuristic</option>
+                <option value="ugc-handheld">UGC Handheld</option>
+                <option value="vibrant-pop">Vibrant Pop</option>
+                <option value="minimal-clean">Minimal Clean</option>
+              </select>
+            </label>
+            <label>Scene
+              <select id="v_scene"></select>
+            </label>
+            <label>Camera motion
+              <select id="v_motion"></select>
+            </label>
+            <label>Mood
+              <select id="v_mood"></select>
+            </label>
+            <label>Key action
+              <select id="v_action"></select>
+            </label>
+          </div>
+
+          <label>Video prompt
+            <div id="videoPromptPresets" class="promptPresets"></div>
+            <textarea id="v_prompt" rows="4" placeholder="Prompt will be built from your brief + questionnaire…"></textarea>
+          </label>
+          <div class="row">
+            <button id="buildPromptBtn" class="ghost small">✨ AI build prompt</button>
+            <button id="rewritePromptBtn" class="ghost small">✨ Rewrite prompt</button>
+            <input id="v_instruction" type="text" placeholder="Optional AI instruction (e.g. 'more cinematic')" />
+          </div>
+        </div>
+
+        <div class="section">
+          <button id="generateBtn" class="primary big">🎬 Generate preview</button>
+          <div id="genStatus" class="status"></div>
+          <div id="previewBox" class="previewBox hidden"></div>
+        </div>
+
+        <div class="section">
+          <label>Caption
+            <textarea id="caption" rows="4" placeholder="Click 'AI write caption' to auto-generate, or type your own…"></textarea>
+          </label>
+          <div class="row">
+            <button id="aiCaptionBtn" class="ghost small">✨ AI write caption</button>
+            <input id="captionInstr" type="text" placeholder="Optional: 'shorter, add emojis'…" />
+          </div>
+        </div>
+
+        <div class="section pushSection">
+          <button id="pushBtn" class="primary big">🚀 Push to selected platforms</button>
+          <div id="pushStatus" class="status"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hoverPreview"><img alt="" /></div>
+  <script src="social.js"></script>
+</body>
+</html>

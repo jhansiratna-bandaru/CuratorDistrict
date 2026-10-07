@@ -1,0 +1,2 @@
+ALTER TABLE public.banners ADD COLUMN IF NOT EXISTS placement TEXT NOT NULL DEFAULT 'hero';
+CREATE INDEX IF NOT EXISTS idx_banners_placement_active ON public.banners (placement, is_active, display_order);

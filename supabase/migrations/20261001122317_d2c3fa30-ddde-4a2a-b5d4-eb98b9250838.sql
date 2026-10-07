@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.ambassador_referral_counts();

@@ -1,0 +1,1 @@
+ALTER TABLE public.platform_listings ADD COLUMN IF NOT EXISTS price_fetched_at timestamptz NOT NULL DEFAULT now();
