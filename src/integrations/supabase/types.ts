@@ -1572,6 +1572,8 @@ export type Database = {
           postal_code: string
           printful_order_id: string | null
           printful_status: string | null
+          prodigi_order_id: string | null
+          prodigi_status: string | null
           printify_order_id: string | null
           printify_status: string | null
           promo_code: string | null
@@ -1612,6 +1614,8 @@ export type Database = {
           postal_code: string
           printful_order_id?: string | null
           printful_status?: string | null
+          prodigi_order_id?: string | null
+          prodigi_status?: string | null
           printify_order_id?: string | null
           printify_status?: string | null
           promo_code?: string | null
@@ -1652,6 +1656,8 @@ export type Database = {
           postal_code?: string
           printful_order_id?: string | null
           printful_status?: string | null
+          prodigi_order_id?: string | null
+          prodigi_status?: string | null
           printify_order_id?: string | null
           printify_status?: string | null
           promo_code?: string | null
@@ -2176,6 +2182,7 @@ export type Database = {
           pod_provider: string | null
           pod_variant_title: string | null
           printful_variant_id: number | null
+          prodigi_sku: string | null
           printify_blueprint_id: number | null
           printify_enabled: boolean
           printify_print_provider_id: number | null
@@ -2215,6 +2222,7 @@ export type Database = {
           pod_provider?: string | null
           pod_variant_title?: string | null
           printful_variant_id?: number | null
+          prodigi_sku?: string | null
           printify_blueprint_id?: number | null
           printify_enabled?: boolean
           printify_print_provider_id?: number | null
@@ -2254,6 +2262,7 @@ export type Database = {
           pod_provider?: string | null
           pod_variant_title?: string | null
           printful_variant_id?: number | null
+          prodigi_sku?: string | null
           printify_blueprint_id?: number | null
           printify_enabled?: boolean
           printify_print_provider_id?: number | null

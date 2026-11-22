@@ -9,9 +9,10 @@ import { Loader2, Plus, Trash2, Upload, Search } from "lucide-react";
 import PrintifySection from "@/components/admin/PrintifySection";
 import PrintfulSection from "@/components/admin/PrintfulSection";
 import LuluSection from "@/components/admin/LuluSection";
+import ProdigiSection from "@/components/admin/ProdigiSection";
 
-type Provider = "printify" | "printful";
-type Opt = { id: number; title: string; image?: string | null; brand?: string; price?: string };
+type Provider = "printify" | "printful" | "prodigi";
+type Opt = { id: number | string; title: string; image?: string | null; brand?: string; price?: string };
 
 export const uploadDesignFile = async (file: File, folder: string) => {
   const ext = file.name.split(".").pop() || "png";
@@ -21,7 +22,8 @@ export const uploadDesignFile = async (file: File, folder: string) => {
   return supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
 };
 
-const fnFor = (p: Provider) => (p === "printify" ? "printify-fulfill" : "printful-fulfill");
+const fnFor = (p: Provider) => `${p}-fulfill`;
+const providerName = (p: string) => (p === "printify" ? "Printify" : p === "printful" ? "Printful" : "Prodigi");
 const call = async (p: Provider, body: any) => {
   const { data, error } = await supabase.functions.invoke(fnFor(p), { body });
   if (error) throw error;
@@ -40,7 +42,8 @@ const BlankShortlist = () => {
   const [providers, setProviders] = useState<Opt[]>([]);
   const [providerId, setProviderId] = useState("");
   const [variants, setVariants] = useState<Opt[]>([]);
-  const [chosen, setChosen] = useState<Record<number, boolean>>({});
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const [sku, setSku] = useState("");
 
   const load = async () => {
     const { data } = await supabase.from("pod_blanks").select("*").order("created_at", { ascending: false });
@@ -54,6 +57,20 @@ const BlankShortlist = () => {
     setBusy(true); resetPick();
     try { setCatalog(await call(provider, { action: provider === "printify" ? "blueprints" : "catalog" })); }
     catch (e: any) { toast({ title: "Could not load catalog", description: e.message, variant: "destructive" }); }
+    setBusy(false);
+  };
+
+  // Prodigi has no browsable catalogue API: look up one SKU at a time.
+  const lookupSku = async () => {
+    if (!sku.trim()) return;
+    setBusy(true); resetPick();
+    try {
+      const { data, error } = await supabase.functions.invoke("prodigi-fulfill", { body: { action: "lookup_sku", sku: sku.trim() } });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      setPicked({ id: (data as any).product.sku, title: (data as any).product.title });
+      setVariants((data as any).items ?? []);
+    } catch (e: any) { toast({ title: "SKU lookup failed", description: e.message, variant: "destructive" }); }
     setBusy(false);
   };
 
@@ -111,10 +128,21 @@ const BlankShortlist = () => {
         <select value={provider} onChange={(e) => { setProvider(e.target.value as Provider); setCatalog([]); resetPick(); }} className={inputCls}>
           <option value="printify">Printify</option>
           <option value="printful">Printful</option>
+          <option value="prodigi">Prodigi</option>
         </select>
+        {provider === "prodigi" ? (
+          <>
+            <input value={sku} onChange={(e) => setSku(e.target.value)} onKeyDown={(e) => e.key === "Enter" && lookupSku()}
+              placeholder="Prodigi SKU, e.g. GLOBAL-CFPM-16X20" className={`${inputCls} flex-1 min-w-[200px] font-mono`} />
+            <button onClick={lookupSku} disabled={busy || !sku.trim()} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
+              {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />} Look up SKU
+            </button>
+          </>
+        ) : (
         <button onClick={loadCatalog} disabled={busy} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />} Browse catalog
         </button>
+        )}
         {catalog.length > 0 && (
           <div className="relative flex-1 min-w-[180px]">
             <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
@@ -175,7 +203,7 @@ const BlankShortlist = () => {
             {r.image_url ? <img src={r.image_url} alt="" className="h-10 w-10 object-contain rounded" /> : <div className="h-10 w-10 rounded bg-secondary" />}
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium text-foreground truncate">{r.title}</div>
-              <div className="text-[11px] text-muted-foreground">{r.provider === "printify" ? "Printify" : "Printful"} · {(r.variants ?? []).length} options</div>
+              <div className="text-[11px] text-muted-foreground">{providerName(r.provider)} · {(r.variants ?? []).length} options</div>
             </div>
             <button onClick={() => remove(r.id)} className="p-2 rounded-lg hover:bg-destructive/15 text-destructive"><Trash2 className="h-4 w-4" /></button>
           </div>
@@ -244,12 +272,13 @@ export default function PrintOnDemandTab() {
       <div>
         <h2 className="text-xl font-bold text-foreground">Print on demand</h2>
         <p className="text-sm text-muted-foreground">
-          Connect Printify and Printful, approve the blank items stores can sell, and share designs. Mark a store as
+          Connect Printify, Printful and Prodigi, approve the blank items stores can sell, and share designs. Mark a store as
           "Customizable" in Sub-Admins to give it these options when adding products.
         </p>
       </div>
       <PrintifySection />
       <PrintfulSection />
+      <ProdigiSection />
       <LuluSection />
       <BlankShortlist />
       <DesignLibrary />

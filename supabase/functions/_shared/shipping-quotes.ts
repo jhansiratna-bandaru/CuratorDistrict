@@ -1,5 +1,6 @@
 import { decryptPodToken, podRequest } from './shop-pod.ts';
 import { checkoutDelivery } from './shop-checkout-rules.ts';
+import { quoteProdigiShipping } from './prodigi.ts';
 
 export function shippingAmount(value: unknown, cents = false) {
   if (value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) throw new Error('Delivery quote is unavailable for this address. Please contact the shop.');
@@ -26,6 +27,7 @@ export async function quoteDelivery(admin: any, ownerId: string, lines: any[], a
       if (!settings && !zones.length) throw new Error('Book delivery rates have not been configured. Contact the shop before ordering.');
       return checkoutDelivery(zones, { ...settings, handling_fee: 0 }, address, group.reduce((s, l) => s + l.lineTotal, 0)).fee;
     }
+    if (provider === 'prodigi') return quoteProdigiShipping(admin, group, address);
     let token: string, shopId: string;
     if (p.pod_account_id) {
       const { data: account } = await admin.from('shop_pod_accounts').select('*').eq('id', p.pod_account_id).eq('owner_id', ownerId).eq('provider', provider).eq('is_active', true).maybeSingle();

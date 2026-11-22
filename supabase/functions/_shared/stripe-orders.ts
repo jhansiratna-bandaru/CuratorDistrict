@@ -10,7 +10,7 @@ export function stripeClients() {
 }
 
 export async function fulfillPaidOrder(orderId: string) {
-  const outcomes = await Promise.all(['printify', 'printful', 'lulu'].map(async provider => {
+  const outcomes = await Promise.all(['printify', 'printful', 'lulu', 'prodigi'].map(async provider => {
     try {
       const result = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${provider}-fulfill`, {
         method: 'POST', signal: AbortSignal.timeout(15000),

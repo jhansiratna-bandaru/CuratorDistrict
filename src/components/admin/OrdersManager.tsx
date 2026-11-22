@@ -27,7 +27,7 @@ const OrdersManager = ({ ownerId }: Props) => {
     setPrintifyId(id);
     try {
       const order = orders.find((o) => o.id === id);
-      const kinds = new Set((order?.order_items ?? []).map((it: any) => it.customization?.pod || (it.customization?.artwork_url ? "printify" : null)).filter((p: unknown) => p === "printify" || p === "printful"));
+      const kinds = new Set((order?.order_items ?? []).map((it: any) => it.customization?.pod || (it.customization?.artwork_url ? "printify" : null)).filter((p: unknown) => p === "printify" || p === "printful" || p === "prodigi"));
       if (!kinds.size) kinds.add("printify");
       const patchRow: any = {};
       for (const kind of kinds) {
@@ -36,12 +36,14 @@ const OrdersManager = ({ ownerId }: Props) => {
         if ((data as any)?.error) throw new Error((data as any).error);
         Object.assign(patchRow, kind === "printful"
           ? { printful_order_id: (data as any).printful_order_id, printful_status: (data as any).printful_status }
+          : kind === "prodigi"
+          ? { prodigi_order_id: (data as any).prodigi_order_id, prodigi_status: (data as any).prodigi_status }
           : { printify_order_id: (data as any).printify_order_id, printify_status: (data as any).printify_status });
       }
       setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...patchRow } : o)));
       toast({ title: "Sent to print partner" });
     } catch (e: any) {
-      toast({ title: "Printify submission failed", description: e?.message, variant: "destructive" });
+      toast({ title: "Print partner submission failed", description: e?.message, variant: "destructive" });
     } finally {
       setPrintifyId(null);
     }
@@ -192,10 +194,12 @@ const OrdersManager = ({ ownerId }: Props) => {
                         else { await load(); toast({ title: "Stripe payment verified" }); }
                       }}>Check Stripe payment</Button>
                     )}
-                    {(o.order_items ?? []).some((it: any) => it.customization?.artwork_url || ["printify", "printful"].includes(it.customization?.pod)) &&
-                      (o.printify_order_id || o.printful_order_id ? (
+                    {(o.order_items ?? []).some((it: any) => it.customization?.artwork_url || ["printify", "printful", "prodigi"].includes(it.customization?.pod)) &&
+                      (o.printify_order_id || o.printful_order_id || o.prodigi_order_id ? (
                         <span className="px-2.5 py-1.5 rounded-lg bg-deal-green/15 text-deal-green text-xs font-semibold">
-                          {o.printful_order_id ? "Printful" : "Printify"} · {(o.printful_status || o.printify_status) === "in_production" ? "in production" : "draft"}
+                          {o.prodigi_order_id
+                            ? `Prodigi · ${String(o.prodigi_status || "submitted").replace("_", " ")}`
+                            : `${o.printful_order_id ? "Printful" : "Printify"} · ${(o.printful_status || o.printify_status) === "in_production" ? "in production" : "draft"}`}
                         </span>
                       ) : (
                         <button

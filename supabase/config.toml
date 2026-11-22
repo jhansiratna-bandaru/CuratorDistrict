@@ -65,3 +65,6 @@ verify_jwt = false
 
 [functions.admin-alerts]
 verify_jwt = false
+
+[functions.prodigi-webhook]
+verify_jwt = false

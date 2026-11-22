@@ -130,7 +130,8 @@ export default function PodProductForm({ ownerId, categories, onDone }: Props) {
         printify_blueprint_id: isPrintify ? Number(blank.external_product_id) : null,
         printify_print_provider_id: isPrintify ? blank.print_provider_id : null,
         printify_variant_id: isPrintify ? Number(variantId) : null,
-        printful_variant_id: isPrintify ? null : Number(variantId),
+        printful_variant_id: blank.provider === "printful" ? Number(variantId) : null,
+        prodigi_sku: blank.provider === "prodigi" ? variantId : null,
         allow_custom_design: shopperUpload,
         custom_design_note: shopperUpload ? note || null : null,
       } as any).select("id").single();

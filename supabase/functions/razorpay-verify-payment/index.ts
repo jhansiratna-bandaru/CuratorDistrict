@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
 
     // Hand made-to-order items to the print partner (no-op unless automatic mode is on).
     try {
-      for (const provider of ['printify', 'printful']) {
+      for (const provider of ['printify', 'printful', 'prodigi']) {
       const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${provider}-fulfill`, {
         method: 'POST',
         headers: {

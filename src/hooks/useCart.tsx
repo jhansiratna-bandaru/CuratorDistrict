@@ -6,7 +6,7 @@ export interface CartCustomization {
   /** Optional personalisation text printed with the design. */
   custom_text?: string;
   /** Print partner for made-to-order items. */
-  pod?: "printify" | "printful";
+  pod?: "printify" | "printful" | "prodigi";
 }
 
 export interface CartItem {
