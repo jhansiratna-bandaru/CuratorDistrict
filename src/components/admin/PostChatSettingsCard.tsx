@@ -86,13 +86,14 @@ const PostChatSettingsCard = () => {
       <div className="grid sm:grid-cols-2 gap-3">
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
-            <KeyRound className="h-3 w-3" /> OpenAI API key {cfg.hasOpenaiKey && <span className="text-primary">· saved</span>}
+            <KeyRound className="h-3 w-3" /> OpenAI API key {cfg.hasOpenaiKey && <span className="text-primary">· saved</span>} <span className="font-normal">(also used for images)</span>
           </label>
           <input
             type="password"
             value={openaiKey}
             onChange={(e) => setOpenaiKey(e.target.value)}
             placeholder={cfg.hasOpenaiKey ? "•••••••• (leave blank to keep)" : "sk-..."}
+            title="One OpenAI key is shared by AI chat and the ChatGPT image service"
             className="w-full px-3.5 py-2.5 rounded-xl bg-secondary border border-border text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
           />
           <input

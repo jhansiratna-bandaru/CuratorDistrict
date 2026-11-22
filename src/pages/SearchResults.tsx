@@ -33,9 +33,12 @@ const SearchResults = () => {
 
   const { data: catalogProducts, isLoading: isCatalogLoading } = useProducts();
   const aiSearch = useAiCatalogSearch(searchIntent);
+  // The AI path can answer with an empty plan (nothing suitable) instead of failing;
+  // in that case fall back to the catalog search so the page never shows zero results.
+  const aiHasGroups = (aiSearch.data?.plan.length ?? 0) > 0;
   const { data: fallbackProducts, isLoading: isFallbackLoading } = useSearchProducts(
     searchIntent,
-    searchIntent.length >= 2 && aiSearch.isError,
+    searchIntent.length >= 2 && !aiSearch.isLoading && (aiSearch.isError || !aiHasGroups),
   );
   const { data: inlineBanners } = useActiveBanners("inline");
 

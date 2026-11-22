@@ -1,10 +1,12 @@
 import { Home, Heart, Sparkles, Store, User, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 
 type Shop = { display_name: string; shop_slug: string; avatar_url: string | null };
 
@@ -45,7 +47,7 @@ const MobileBottomNav = () => {
     },
   ];
 
-  return (
+  return createPortal(
     <>
       <AnimatePresence>
         {shopsOpen && (
@@ -71,17 +73,17 @@ const MobileBottomNav = () => {
                     Shop their world
                   </p>
                 </div>
-                <button
+                <Button variant="ghost" size="icon"
                   aria-label="Close"
                   onClick={() => setShopsOpen(false)}
                   className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center"
                 >
                   <X className="h-4 w-4 text-foreground" />
-                </button>
+                </Button>
               </div>
               <div className="px-3 pb-3">
                 {(shops ?? []).map((s) => (
-                  <button
+                  <Button variant="ghost"
                     key={s.shop_slug}
                     onClick={() => {
                       setShopsOpen(false);
@@ -97,7 +99,7 @@ const MobileBottomNav = () => {
                       )}
                     </span>
                     <span className="text-sm text-foreground text-left truncate">{s.display_name}</span>
-                  </button>
+                  </Button>
                 ))}
                 {(!shops || shops.length === 0) && (
                   <p className="px-4 py-6 text-center text-xs text-muted-foreground">No shops yet.</p>
@@ -108,17 +110,17 @@ const MobileBottomNav = () => {
         )}
       </AnimatePresence>
 
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[9999] px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1 pointer-events-none">
+      <nav aria-label="Mobile navigation" className="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1 pointer-events-none">
         <div className="pointer-events-auto relative overflow-hidden rounded-[26px] border border-white/40 bg-background/70 backdrop-blur-2xl shadow-[0_10px_40px_-12px_hsl(var(--foreground)/0.35)]">
           {/* glossy sheen */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/60 to-transparent" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/10" />
           <div className="relative flex items-stretch justify-around px-1.5 py-2">
             {items.map((item) => (
-              <button
+              <Button variant="ghost"
                 key={item.label}
                 onClick={item.action}
-                className="relative flex flex-col items-center gap-1 flex-1 min-w-0 py-1"
+                className="relative flex h-auto flex-col items-center gap-1 flex-1 min-w-0 px-0 py-1"
               >
                 {item.active && (
                   <motion.span
@@ -144,12 +146,12 @@ const MobileBottomNav = () => {
                 >
                   {item.label}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
       </nav>
-    </>
+    </>, document.body
   );
 };
 

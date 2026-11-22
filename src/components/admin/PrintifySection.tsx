@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadSecretStatus, saveSecret } from "@/lib/secretSettings";
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle, CheckCircle, ExternalLink, Loader2, Shirt } from "lucide-react";
 
@@ -29,12 +30,12 @@ const PrintifySection = () => {
       const { data } = await supabase
         .from("admin_settings")
         .select("key, value")
-        .in("key", ["printify_api_token", "printify_shop_id", "printify_fulfillment_mode"]);
+        .in("key", ["printify_shop_id", "printify_fulfillment_mode"]);
       const get = (k: string) => data?.find((r: any) => r.key === k)?.value;
-      const t = get("printify_api_token");
-      if (t) {
+      const st = (await loadSecretStatus(["printify_api_token"])).printify_api_token;
+      if (st.isSet) {
         setHas(true);
-        setToken("••••••••" + String(t).slice(-4));
+        setToken(st.hint || "••••");
       }
       setShopId(get("printify_shop_id") || "");
       setMode((get("printify_fulfillment_mode") as any) === "auto" ? "auto" : "draft");
@@ -48,9 +49,9 @@ const PrintifySection = () => {
         { key: "printify_shop_id", value: shopId.trim() },
         { key: "printify_fulfillment_mode", value: mode },
       ];
-      if (token && !token.startsWith("••")) rows.push({ key: "printify_api_token", value: token.trim() });
       const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
       if (error) throw error;
+      if (token && !token.startsWith("••")) await saveSecret("printify_api_token", token);
       if (token && !token.startsWith("••")) {
         setHas(true);
         setToken("••••••••" + token.trim().slice(-4));
@@ -86,8 +87,8 @@ const PrintifySection = () => {
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
-            <Shirt className="h-5 w-5 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
+            <Shirt className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
             <div className="font-semibold text-foreground">Printify — made-to-order products</div>
@@ -96,7 +97,7 @@ const PrintifySection = () => {
         </div>
         <span
           className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ${
-            ready ? "bg-green-500/15 text-green-500" : "bg-secondary text-muted-foreground"
+ ready ? "bg-deal-green/15 text-deal-green" : "bg-secondary text-muted-foreground"
           }`}
         >
           {ready ? <CheckCircle className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
@@ -188,7 +189,7 @@ const PrintifySection = () => {
         <div>1. In Printify open <span className="text-foreground font-medium">My profile → Connections</span> and create a personal access token.</div>
         <div>2. Paste it above, press <span className="text-foreground font-medium">Test &amp; fetch shops</span> and pick your shop.</div>
         <div>3. Choose whether paid orders are saved as drafts for your review, or sent to production automatically.</div>
-        <div>4. When adding an own product, switch on <span className="text-foreground font-medium">Made to order via Printify</span> and fill in the blank item, print provider and variant numbers.</div>
+        <div>4. Approve blank items below under <span className="text-foreground font-medium">Approved blank items</span>, then mark stores as Customizable in Sub-Admins.</div>
       </div>
     </div>
   );

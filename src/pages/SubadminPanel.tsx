@@ -14,8 +14,12 @@ import StoreDeliveryTab from "@/components/admin/StoreDeliveryTab";
 import SocialAccountsTab from "@/components/subadmin/SocialAccountsTab";
 import MerchandisingTab from "@/components/admin/MerchandisingTab";
 import LiveShowsTab from "@/components/subadmin/LiveShowsTab";
+import PodProductForm from "@/components/subadmin/PodProductForm";
+import ShopPrintAccounts from "@/components/subadmin/ShopPrintAccounts";
+import MetaIntegrationTab from "@/components/admin/MetaIntegrationTab";
+import BookPrintSetup from "@/components/admin/BookPrintSetup";
 
-type TabId = "products" | "add" | "ai" | "social" | "import" | "orders" | "delivery" | "analytics" | "socials" | "live" | "merchandising" | "settings";
+type TabId = "products" | "add" | "ai" | "social" | "import" | "orders" | "delivery" | "analytics" | "socials" | "live" | "merchandising" | "settings" | "print-accounts" | "instagram";
 
 export default function SubadminPanel() {
   const { user, loading, signOut } = useAuth();
@@ -101,10 +105,11 @@ export default function SubadminPanel() {
     const allowed = profile?.allowed_pages?.length
       ? profile.allowed_pages
       : ["products", "add", "ai", "social", "import", "analytics", "socials", "live", "merchandising", "settings"];
-    const order: TabId[] = ["products", "add", "ai", "social", "import", "orders", "delivery", "analytics", "socials", "live", "merchandising", "settings"];
+    const order: TabId[] = ["products", "add", "ai", "social", "import", "instagram", "print-accounts", "orders", "delivery", "analytics", "socials", "live", "merchandising", "settings"];
     const isOwn = (profile as any)?.store_type === "own";
     return order.filter((t) => {
       if (t === "products" || t === "settings") return true;
+      if (t === "print-accounts" || t === "instagram") return true;
       if ((t === "orders" || t === "delivery") && !isOwn) return false;
       return allowed.includes(t);
     });
@@ -404,6 +409,8 @@ export default function SubadminPanel() {
     ai: { label: "Product Assistant", icon: Bot },
     social: { label: "Social Posts", icon: Video },
     import: { label: "Auto-Import", icon: Download },
+    "print-accounts": { label: "Print accounts", icon: Package },
+    instagram: { label: "Instagram", icon: Package },
     orders: { label: "Orders", icon: ShoppingBag },
     delivery: { label: "Delivery", icon: Truck },
     analytics: { label: "Analytics", icon: BarChart3 },
@@ -414,20 +421,20 @@ export default function SubadminPanel() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-4 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+    <div className="subadmin-interface min-h-screen bg-background">
+      <header className="bg-card border-b border-border px-4 py-3.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl gradient-hero flex items-center justify-center">
             <ShoppingBag className="h-4 w-4 text-primary-foreground" />
           </div>
-          <div>
-            <div className="font-bold text-foreground text-sm">{profile.display_name}</div>
+          <div className="min-w-0">
+            <div className="truncate font-bold text-foreground text-sm">{profile.display_name}</div>
             <Link to={`/shop/${profile.shop_slug}`} className="text-[10px] text-muted-foreground hover:text-primary flex items-center gap-1">
               <Globe className="h-3 w-3" /> /shop/{profile.shop_slug}
             </Link>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <span className="text-xs text-muted-foreground hidden sm:inline">{user.email}</span>
           <Link
             to={`/shop/${profile.shop_slug}/edit`}
@@ -452,18 +459,18 @@ export default function SubadminPanel() {
           })}
         </nav>
 
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex z-50">
+        <div className="shop-mobile-nav md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex overflow-x-auto z-40">
           {allowedTabs.map((t) => {
             const Icon = tabsMeta[t].icon;
             return (
-              <button key={t} onClick={() => setTab(t)} className={`flex-1 flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${tab === t ? "text-primary" : "text-muted-foreground"}`}>
+              <button key={t} onClick={() => setTab(t)} className={`min-w-[80px] shrink-0 flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${tab === t ? "text-primary" : "text-muted-foreground"}`}>
                 <Icon className="h-4 w-4" /> {tabsMeta[t].label}
               </button>
             );
           })}
         </div>
 
-        <main className="flex-1 p-4 md:p-6 pb-24 md:pb-6 space-y-6">
+        <main className="min-w-0 flex-1 p-4 md:p-6 pb-24 md:pb-6 space-y-6">
           {tab === "products" && (
             <div>
               <h2 className="text-xl font-bold text-foreground mb-4">My Products ({products?.length ?? 0})</h2>
@@ -481,6 +488,7 @@ export default function SubadminPanel() {
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-sm text-foreground truncate">{p.title}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">${listing?.price ?? "—"}</div>
+                          {p.printify_variants?.length > 0 && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{p.printify_variants.length} variants</summary><ul className="mt-1 space-y-1">{p.printify_variants.map((v: any) => <li key={v.id}>{v.pod_variant_title || v.title} · ${v.platform_listings?.[0]?.price ?? '—'}</li>)}</ul></details>}
                           <p className="text-[10px] text-primary font-medium mt-1">Commission as per your affiliate store</p>
                           <div className="mt-2">
                             <AiPostPublishButton productId={p.id} variant="full" />
@@ -505,6 +513,10 @@ export default function SubadminPanel() {
           {tab === "add" && (
             <div className="max-w-2xl space-y-4">
               <h2 className="text-xl font-bold text-foreground">Add Product</h2>
+              {(profile as any)?.store_type === "own" && <BookPrintSetup ownerId={user.id} />}
+              {(profile as any)?.is_customizable && (
+                <PodProductForm ownerId={user.id} categories={categories as any} onDone={() => setTab("products")} />
+              )}
               <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Amazon Affiliate URL *</label>
@@ -708,6 +720,8 @@ export default function SubadminPanel() {
           )}
 
           {tab === "socials" && <SocialAccountsTab />}
+          {tab === "print-accounts" && <ShopPrintAccounts ownerId={user.id} />}
+          {tab === "instagram" && <MetaIntegrationTab shopMode />}
           {tab === "live" && <LiveShowsTab ownerId={user.id} />}
           {tab === "orders" && <OrdersManager ownerId={user.id} />}
           {tab === "delivery" && <StoreDeliveryTab ownerId={user.id} />}

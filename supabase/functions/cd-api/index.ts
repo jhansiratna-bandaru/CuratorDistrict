@@ -38,7 +38,35 @@ Deno.serve(async (req) => {
     const seg = path.split("/").filter(Boolean);
 
     if (path === "/" || path === "/ping") {
-      return json({ ok: true, service: "curator-district-api", version: "1.0" });
+      return json({ ok: true, service: "curator-district-api", version: "1.1" });
+    }
+
+    if (path === "/openapi.json") {
+      const base = `${SUPABASE_URL}/functions/v1/cd-api`;
+      return json({
+        openapi: "3.0.0",
+        info: { title: "Curator District", version: "1.1", description: "Import products into Curator District from a product link." },
+        servers: [{ url: base }],
+        components: { securitySchemes: { ApiKey: { type: "apiKey", in: "header", name: "x-api-key" } } },
+        security: [{ ApiKey: [] }],
+        paths: {
+          "/import": {
+            post: {
+              operationId: "importProduct",
+              summary: "Import a product from an Amazon (or other store) link. Rejects items that are out of stock.",
+              requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["url"], properties: {
+                url: { type: "string", description: "Full product page URL" },
+                category_id: { type: "string", description: "Category ID from listCategories" },
+                title: { type: "string", description: "Optional title override" },
+                is_featured: { type: "boolean" },
+              } } } } },
+              responses: { "201": { description: "Imported" }, "409": { description: "Out of stock or already imported" } },
+            },
+          },
+          "/categories": { get: { operationId: "listCategories", summary: "List categories with IDs", responses: { "200": { description: "OK" } } } },
+          "/products": { get: { operationId: "listProducts", summary: "List recent products", parameters: [{ name: "search", in: "query", schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
+        },
+      });
     }
 
     const provided =
@@ -56,6 +84,51 @@ Deno.serve(async (req) => {
 
     const scoped = <T extends { eq: (c: string, v: any) => T }>(q: T) =>
       ownerId ? q.eq("owner_id", ownerId) : q;
+
+    // ---- IMPORT FROM LINK (AI agents, Meta AI, n8n) ----
+    if (seg[0] === "import" && req.method === "POST") {
+      const link = String(body.url || "").trim();
+      if (!/^https?:\/\/\S+$/i.test(link)) return json({ error: "url must be a full product link" }, 400);
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/fetch-product-details`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY },
+        body: JSON.stringify({ url: link }),
+      });
+      const fetched = await r.json().catch(() => ({}));
+      const p = fetched?.product;
+      if (!fetched?.success || !p?.title) return json({ error: fetched?.error || "Could not read that product page" }, 422);
+      if (!p.price) return json({ error: "Product looks unavailable or out of stock (no current price)", in_stock: false }, 409);
+
+      const finalUrl = String(p.url || link);
+      const { data: dup } = await db.from("platform_listings").select("product_id").eq("affiliate_url", finalUrl).limit(1).maybeSingle();
+      if (dup) return json({ error: "Already imported", product_id: dup.product_id }, 409);
+
+      const title = String(body.title || p.title).trim().slice(0, 200);
+      const images: string[] = Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : []);
+      const { data: product, error } = await db.from("products").insert({
+        title,
+        slug: `${slugify(title)}-${Date.now().toString(36)}`,
+        short_description: p.description ? String(p.description).slice(0, 300) : null,
+        image_url: images[0] || null,
+        image_urls: images.length ? images : null,
+        category_id: body.category_id ?? null,
+        is_featured: !!body.is_featured,
+        owner_id: ownerId,
+      }).select().single();
+      if (error) return json({ error: error.message }, 400);
+
+      const { data: plat } = await db.from("platforms").select("id").eq("is_active", true).limit(1).maybeSingle();
+      if (plat?.id) {
+        await db.from("platform_listings").insert({
+          product_id: product.id,
+          platform_id: body.platform_id || plat.id,
+          price: Number(p.price),
+          original_price: p.original_price ? Number(p.original_price) : null,
+          affiliate_url: finalUrl,
+        });
+      }
+      return json({ imported: true, in_stock: true, price: p.price, product }, 201);
+    }
 
     // ---- PRODUCTS ----
     if (seg[0] === "products") {

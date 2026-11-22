@@ -3,7 +3,7 @@
  * Brands are managed by the admin in the Brands tab; products are assigned
  * to a brand via `products.brand_id`.
  */
-import { useState } from "react";
+import { forwardRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,12 +31,12 @@ export const useBrands = (onlyActive = true) =>
   });
 
 /** Logo fills the whole tile, with a graceful wordmark fallback. */
-const BrandLogo = ({ brand }: { brand: Brand }) => {
+const BrandLogo = forwardRef<HTMLElement, { brand: Brand }>(({ brand }, ref) => {
   const [failed, setFailed] = useState(false);
 
   if (!brand.logo_url || failed) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-secondary/50 px-4">
+      <div ref={ref as React.Ref<HTMLDivElement>} className="absolute inset-0 flex items-center justify-center bg-secondary/50 px-4">
         <span className="font-display text-xl md:text-3xl text-foreground/80 text-center leading-[0.95]">
           {brand.name}
         </span>
@@ -46,6 +46,7 @@ const BrandLogo = ({ brand }: { brand: Brand }) => {
 
   return (
     <img
+      ref={ref as React.Ref<HTMLImageElement>}
       src={brand.logo_url}
       alt={`${brand.name} logo`}
       loading="lazy"
@@ -53,7 +54,8 @@ const BrandLogo = ({ brand }: { brand: Brand }) => {
       className="absolute inset-0 h-full w-full object-contain p-3 md:p-5 transition-transform duration-500 group-hover:scale-105"
     />
   );
-};
+});
+BrandLogo.displayName = "BrandLogo";
 
 /** Brand ids that actually have at least one product assigned. */
 const useBrandsWithProducts = () =>

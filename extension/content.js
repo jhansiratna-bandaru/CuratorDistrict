@@ -88,11 +88,8 @@
     if (open) postHostUrl();
   }
 
-  function postHostUrl() {
-    try {
-      frame.contentWindow?.postMessage({ type: "cd-host-url", url: location.href }, "*");
-    } catch {}
-  }
+  // The panel reads the page address through the browser itself.
+  function postHostUrl() {}
 
   rail.onclick = () => setOpen(true);
 
@@ -117,9 +114,14 @@
   });
 
   // Messages from the embedded importer iframe.
+  const EXT_ORIGIN = new URL(chrome.runtime.getURL("")).origin;
+  const PAGES = new Set(["popup.html", "social.html"]);
   window.addEventListener("message", (e) => {
+    // Accept panel commands only from our own extension frame, never from the page.
+    if (e.source !== frame.contentWindow || e.origin !== EXT_ORIGIN) return;
     const msg = e.data;
     if (!msg || typeof msg !== "object") return;
+    if (msg.page && !PAGES.has(String(msg.page))) return;
     if (msg.type === "cd-collapse") setOpen(false);
     if (msg.type === "cd-ready") postHostUrl();
     if (msg.type === "cd-navigate" && msg.page) frame.src = frameUrl(msg.page);

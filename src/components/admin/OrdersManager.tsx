@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Package, Phone, MapPin, Search } from "lucide-react";
+import LuluOrderStatus from "@/components/admin/LuluOrderStatus";
 
 const STATUSES = ["pending", "confirmed", "packed", "shipped", "delivered", "cancelled"] as const;
 type Status = (typeof STATUSES)[number];
@@ -24,19 +26,20 @@ const OrdersManager = ({ ownerId }: Props) => {
   const sendToPrintify = async (id: string) => {
     setPrintifyId(id);
     try {
-      const { data, error } = await supabase.functions.invoke("printify-fulfill", {
-        body: { action: "submit_order", order_id: id },
-      });
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === id
-            ? { ...o, printify_order_id: (data as any).printify_order_id, printify_status: (data as any).printify_status }
-            : o,
-        ),
-      );
-      toast({ title: "Sent to Printify" });
+      const order = orders.find((o) => o.id === id);
+      const kinds = new Set((order?.order_items ?? []).map((it: any) => it.customization?.pod || (it.customization?.artwork_url ? "printify" : null)).filter((p: unknown) => p === "printify" || p === "printful"));
+      if (!kinds.size) kinds.add("printify");
+      const patchRow: any = {};
+      for (const kind of kinds) {
+        const { data, error } = await supabase.functions.invoke(`${kind}-fulfill`, { body: { action: "submit_order", order_id: id } });
+        if (error) throw error;
+        if ((data as any)?.error) throw new Error((data as any).error);
+        Object.assign(patchRow, kind === "printful"
+          ? { printful_order_id: (data as any).printful_order_id, printful_status: (data as any).printful_status }
+          : { printify_order_id: (data as any).printify_order_id, printify_status: (data as any).printify_status });
+      }
+      setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...patchRow } : o)));
+      toast({ title: "Sent to print partner" });
     } catch (e: any) {
       toast({ title: "Printify submission failed", description: e?.message, variant: "destructive" });
     } finally {
@@ -161,13 +164,15 @@ const OrdersManager = ({ ownerId }: Props) => {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">{o.order_number}</p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(o.created_at).toLocaleString()} · {o.payment_method === "cod" ? "Cash on delivery" : "Online payment"} ·{" "}
-                      <span className={o.payment_status === "paid" ? "text-green-600" : ""}>{o.payment_status}</span>
+                      {new Date(o.created_at).toLocaleString()} · {o.stripe_checkout_session_id ? "Stripe" : o.payment_method === "cod" ? "Legacy COD order" : "Online payment"} ·{" "}
+                      <span className={o.payment_status === "paid" ? "text-deal-green" : ""}>{o.payment_status}</span>
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="text-base font-bold text-foreground">${Number(o.total).toFixed(2)}</p>
                     <select
+                      aria-label="Order status"
+                      disabled={savingId === o.id}
                       value={o.status}
                       onChange={(e) => patch(o.id, { status: e.target.value })}
                       className="px-2.5 py-1.5 rounded-lg bg-secondary border border-border text-xs text-foreground"
@@ -178,27 +183,29 @@ const OrdersManager = ({ ownerId }: Props) => {
                         </option>
                       ))}
                     </select>
-                    {o.payment_status !== "paid" && (
-                      <button
-                        onClick={() => patch(o.id, { payment_status: "paid" })}
-                        className="px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        Mark paid
-                      </button>
+                    {o.payment_status !== "paid" && o.stripe_checkout_session_id && (
+                      <Button size="sm" variant="outline" disabled={savingId === o.id} onClick={async () => {
+                        setSavingId(o.id);
+                        const { data, error } = await supabase.functions.invoke("stripe-shop-confirm", { body: { session_id: o.stripe_checkout_session_id } });
+                        setSavingId(null);
+                        if (error || data?.error || !data?.paid) toast({ title: "Payment not confirmed", description: data?.error || "Stripe has not confirmed payment yet.", variant: "destructive" });
+                        else { await load(); toast({ title: "Stripe payment verified" }); }
+                      }}>Check Stripe payment</Button>
                     )}
-                    {(o.order_items ?? []).some((it: any) => it.customization?.artwork_url) &&
-                      (o.printify_order_id ? (
-                        <span className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 text-xs font-semibold">
-                          Printify · {o.printify_status === "in_production" ? "in production" : "draft"}
+                    {(o.order_items ?? []).some((it: any) => it.customization?.artwork_url || ["printify", "printful"].includes(it.customization?.pod)) &&
+                      (o.printify_order_id || o.printful_order_id ? (
+                        <span className="px-2.5 py-1.5 rounded-lg bg-deal-green/15 text-deal-green text-xs font-semibold">
+                          {o.printful_order_id ? "Printful" : "Printify"} · {(o.printful_status || o.printify_status) === "in_production" ? "in production" : "draft"}
                         </span>
                       ) : (
                         <button
                           onClick={() => sendToPrintify(o.id)}
-                          disabled={printifyId === o.id}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5"
+                          disabled={printifyId === o.id || o.payment_status !== "paid" || o.payment_method !== "online"}
+                          title={o.payment_status !== "paid" ? "Available once the order is paid" : undefined}
+                          className="px-2.5 py-1.5 rounded-lg bg-deal-green text-primary-foreground text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5"
                         >
                           {printifyId === o.id && <Loader2 className="h-3 w-3 animate-spin" />}
-                          Send to Printify
+                          Send to print partner
                         </button>
                       ))}
                   </div>
@@ -232,6 +239,7 @@ const OrdersManager = ({ ownerId }: Props) => {
                     <p className="text-[11px] text-muted-foreground pt-1">
                       Items ${Number(o.subtotal).toFixed(2)} · Delivery ${Number(o.shipping_fee).toFixed(2)} · Tax ${Number(o.tax).toFixed(2)}
                     </p>
+                    {(o.order_items ?? []).some((it: any) => it.customization?.pod === "lulu") && <LuluOrderStatus order={o} />}
                   </div>
 
                   <div className="text-xs text-muted-foreground space-y-1.5">
@@ -249,14 +257,15 @@ const OrdersManager = ({ ownerId }: Props) => {
                     </p>
                     {o.notes && <p className="italic">“{o.notes}”</p>}
 
-                    <div className="grid grid-cols-3 gap-1.5 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2">
                       {(["carrier", "number", "url"] as const).map((k) => (
                         <input
                           key={k}
                           value={t[k]}
                           placeholder={k === "number" ? "Tracking #" : k === "url" ? "Tracking URL" : "Carrier"}
                           onChange={(e) => setTracking({ ...tracking, [o.id]: { ...t, [k]: e.target.value } })}
-                          className="px-2 py-1.5 rounded-lg bg-secondary border border-border text-[11px] text-foreground"
+                          aria-label={k === "number" ? "Tracking number" : k === "url" ? "Tracking link" : "Carrier"}
+                          className="w-full min-w-0 px-2 py-1.5 rounded-lg bg-secondary border border-border text-xs text-foreground"
                         />
                       ))}
                     </div>

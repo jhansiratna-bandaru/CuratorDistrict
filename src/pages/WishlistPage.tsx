@@ -6,6 +6,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { processProducts, type ProcessedProduct } from "@/lib/productHelpers";
 import { useCurrency } from "@/hooks/useCurrency";
 import BrandHeader from "@/components/BrandHeader";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import SideMenu from "@/components/SideMenu";
 import WishlistButton from "@/components/WishlistButton";
 import { Heart, ExternalLink, TrendingDown, TrendingUp, Minus, Loader2 } from "lucide-react";
@@ -217,7 +218,7 @@ const WishlistPage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <><SideMenu /><BrandHeader /></>
+      <><SideMenu /><BrandHeader /><MobileBottomNav /></>
       <div className="container mx-auto px-4 py-6 md:py-10 max-w-5xl">
         <div className="flex items-center gap-3 mb-5">
           <div className="h-10 w-10 rounded-xl bg-rose-500/10 flex items-center justify-center">

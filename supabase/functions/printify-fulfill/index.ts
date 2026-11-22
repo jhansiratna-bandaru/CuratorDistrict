@@ -1,6 +1,8 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { enforceMaintenance } from '../_shared/maintenance.ts';
+import { canBrowsePodCatalogue } from '../_shared/pod-catalogue-access.ts';
+import { resolveOrderPodSettings, submitImportedPodOrder, canSubmitPodOrder } from '../_shared/shop-pod.ts';
 
 const API = 'https://api.printify.com/v1';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -57,6 +59,8 @@ const identify = async (req: Request) => {
 };
 
 const submitOrder = async (orderId: string, force: boolean) => {
+  const imported = await submitImportedPodOrder(admin, orderId, 'printify', force, settings);
+  if (imported) return json(imported);
   const { token, shopId, mode } = await settings();
   if (!token) return json({ error: 'Printify is not connected yet. Add the API token in Admin → Integrations.' }, 400);
   if (!shopId) return json({ error: 'No Printify shop selected yet.' }, 400);
@@ -75,7 +79,7 @@ const submitOrder = async (orderId: string, force: boolean) => {
   const productIds = items.map((i) => i.product_id).filter(Boolean);
   const { data: products } = await admin
     .from('products')
-    .select('id, title, printify_enabled, printify_blueprint_id, printify_print_provider_id, printify_variant_id')
+    .select('id, title, printify_enabled, printify_blueprint_id, printify_print_provider_id, printify_variant_id, pod_design_url')
     .in('id', productIds.length ? productIds : ['00000000-0000-0000-0000-000000000000']);
   const byId = new Map((products ?? []).map((p: any) => [p.id, p]));
 
@@ -87,7 +91,7 @@ const submitOrder = async (orderId: string, force: boolean) => {
       return json({ error: `"${p.title}" is missing its Printify blueprint, provider or variant.` }, 400);
     }
 
-    const artworkUrl = item.customization?.artwork_url as string | undefined;
+    const artworkUrl = (item.customization?.artwork_url as string | undefined) || p.pod_design_url || undefined;
     if (!artworkUrl) {
       return json({ error: `"${p.title}" has no uploaded design to print.` }, 400);
     }
@@ -166,6 +170,12 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action ?? '');
     const who = await identify(req);
+    if (action === 'submit_order' || action === 'auto_submit') {
+      const id = typeof body?.order_id === 'string' ? body.order_id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Invalid order id' }, 400);
+      const { data: order } = await admin.from('orders').select('owner_id,user_id,payment_method,payment_status,status').eq('id',id).maybeSingle();
+      if (!order || !canSubmitPodOrder(who,order,action === 'auto_submit')) return json({ error: 'Order submission is not authorized or payment is pending' },403);
+    }
 
     if (action === 'test' || action === 'shops') {
       if (!who.isAdmin) return json({ error: 'Admins only' }, 403);
@@ -173,6 +183,28 @@ Deno.serve(async (req) => {
       if (!token) return json({ ok: false, error: 'Add your Printify API token first.' }, 200);
       const shops = await printify(token, '/shops.json');
       return json({ ok: true, shops });
+    }
+
+    if (action === 'blueprints' || action === 'providers' || action === 'variants') {
+      const { data: shop } = who.userId ? await admin.from('subadmin_profiles').select('is_active, is_customizable, pod_catalogue_mode').eq('user_id', who.userId).maybeSingle() : { data: null };
+      const { data: isSubadmin } = who.userId ? await admin.rpc('has_role', { _user_id: who.userId, _role: 'subadmin' }) : { data: false };
+      if (!canBrowsePodCatalogue(who.isAdmin, Boolean(isSubadmin), shop)) return json({ error: 'Your shop uses the admin-approved catalogue.' }, 403);
+      const { token } = await settings();
+      if (!token) return json({ error: 'Add your Printify API token first.' }, 400);
+      const bp = Number(body?.blueprint_id);
+      const pp = Number(body?.provider_id);
+      if (action === 'blueprints') {
+        const list = await printify(token, '/catalog/blueprints.json');
+        return json({ ok: true, items: (list ?? []).map((b: any) => ({ id: b.id, title: b.title, brand: b.brand, image: b.images?.[0] ?? null })) });
+      }
+      if (!Number.isSafeInteger(bp) || bp <= 0) return json({ error: 'Valid blueprint_id required' }, 400);
+      if (action === 'providers') {
+        const list = await printify(token, `/catalog/blueprints/${bp}/print_providers.json`);
+        return json({ ok: true, items: (list ?? []).map((x: any) => ({ id: x.id, title: x.title })) });
+      }
+      if (!Number.isSafeInteger(pp) || pp <= 0) return json({ error: 'Valid provider_id required' }, 400);
+      const v = await printify(token, `/catalog/blueprints/${bp}/print_providers/${pp}/variants.json`);
+      return json({ ok: true, items: (v?.variants ?? []).map((x: any) => ({ id: x.id, title: x.title })) });
     }
 
     if (action === 'submit_order') {
@@ -191,7 +223,7 @@ Deno.serve(async (req) => {
       // Called right after checkout / payment. Only submits when the store is in automatic mode.
       const orderId = String(body?.order_id ?? '');
       if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({ error: 'Invalid order id' }, 400);
-      const { mode, token } = await settings();
+      const { mode, token } = await resolveOrderPodSettings(admin, orderId, 'printify', settings);
       if (!token || mode !== 'auto') return json({ ok: true, skipped: true });
       return await submitOrder(orderId, false);
     }

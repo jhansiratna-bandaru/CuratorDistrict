@@ -6,6 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import logoIcon from "@/assets/cd-logo.png";
+import { Button } from "@/components/ui/button";
+import { useDashboardLinks } from "@/hooks/useDashboardLinks";
 
 /**
  * Editorial top navigation.
@@ -20,7 +22,9 @@ const BrandHeader = () => {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
+  const dashboards = useDashboardLinks();
+  const dashboard = dashboards[0];
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -93,7 +97,7 @@ const BrandHeader = () => {
 
   // Shared underline-on-hover styling for all nav links — uses currentColor so it adapts to header text color
   const navLinkClass =
-    "relative text-[17px] font-medium transition-colors py-2 " +
+    "relative text-[15px] 2xl:text-[17px] font-medium whitespace-nowrap transition-colors py-2 " +
     "after:content-[''] after:absolute after:left-0 after:-bottom-0.5 after:h-[2px] after:w-full after:bg-current " +
     "after:scale-x-0 after:origin-right after:transition-transform after:duration-300 " +
     "hover:after:scale-x-100 hover:after:origin-left";
@@ -113,18 +117,18 @@ const BrandHeader = () => {
           : "bg-background/95 backdrop-blur-xl border-b border-border")
       }
     >
-      <div className="w-full px-3 md:px-12">
+      <div className="w-full px-3 md:px-8 2xl:px-12">
         <div className="flex items-center justify-between gap-2 h-16 md:h-[92px]">
           {/* Icon + wordmark */}
           <Link to="/" className="flex items-center shrink-0 group" aria-label="Curator District home">
             <img
               src={logoIcon}
               alt=""
-              className="h-9 md:h-16 w-auto object-contain mr-2 md:mr-3 animate-[logo-float_4s_ease-in-out_infinite] transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3"
+              className="h-9 md:h-14 2xl:h-16 w-auto object-contain mr-2 md:mr-3 animate-[logo-float_4s_ease-in-out_infinite] transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3"
             />
 
             <span
-              className="font-display text-[20px] md:text-[31px] font-medium tracking-[-0.01em] leading-none whitespace-nowrap"
+              className="font-display text-[20px] md:text-[28px] 2xl:text-[31px] font-medium tracking-[-0.01em] leading-none whitespace-nowrap"
               style={{
                 textShadow: atTop ? "0 1px 5px rgba(255,255,255,0.28)" : "none",
               }}
@@ -140,7 +144,7 @@ const BrandHeader = () => {
 
 
           {/* Center nav (desktop) */}
-          <nav className={`hidden md:flex items-center gap-9 ${blend}`}>
+          <nav className={`hidden xl:flex items-center gap-6 2xl:gap-9 ${blend}`}>
             <Link to="/" className={navLinkClass}>
               Home
             </Link>
@@ -219,7 +223,7 @@ const BrandHeader = () => {
           {/* Right cluster */}
           <div className="flex items-center gap-1 md:gap-2 shrink-0">
             {/* Social icons (desktop) — keep brand colors, no blend */}
-            <div className="hidden md:flex items-center gap-2 mr-1">
+            <div className="hidden 2xl:flex items-center gap-2 mr-1">
               {social?.instagram_url && (
                 <a
                   href={social.instagram_url}
@@ -281,17 +285,18 @@ const BrandHeader = () => {
             >
               <Search className="h-4 w-4" />
             </button>
-            <button
-              onClick={() => navigate(user ? (isAdmin ? "/admin" : "/profile") : "/login")}
-              aria-label="Account"
-              className={`hidden md:flex h-11 px-5 items-center gap-2 rounded-full border transition-colors text-[15px] uppercase tracking-[0.18em] ${
+            <Button
+              variant="ghost"
+              onClick={() => navigate(user ? (dashboard?.to ?? "/profile") : "/login")}
+              aria-label={user ? (dashboard?.label ?? "Account") : "Sign In"}
+              className={`hidden md:flex h-10 2xl:h-11 px-4 2xl:px-5 items-center gap-2 rounded-full border transition-colors text-[13px] 2xl:text-[15px] uppercase tracking-[0.14em] 2xl:tracking-[0.18em] ${
                 atTop
                   ? "[mix-blend-mode:difference] text-white border-white hover:bg-white/10"
                   : "text-foreground border-foreground hover:bg-foreground hover:text-background"
               }`}
             >
-              {user ? (isAdmin ? "Admin" : "Account") : "Sign In"}
-            </button>
+              {user ? (dashboard ? (dashboard.to === "/admin" ? "Admin" : "Shop Admin") : "Account") : "Sign In"}
+            </Button>
             <button
               aria-label="Menu"
               onClick={() => {

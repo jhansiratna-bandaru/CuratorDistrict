@@ -27,8 +27,16 @@ function openWindow() {
   chrome.windows.create({ url, type: "popup", width: 430, height: 760 }).catch(() => {});
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+const EXT_PAGES = new Set(["popup.html", "social.html"]);
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) return false;
+  if (msg?.type === "cd-get-host-url") {
+    sendResponse({ url: sender.tab?.url || "" });
+    return false;
+  }
   if (msg?.type === "cd-open-window") {
+    if (msg.page && !EXT_PAGES.has(String(msg.page))) { sendResponse({ ok: false }); return false; }
     chrome.windows
       .create({ url: chrome.runtime.getURL(msg.page || "popup.html"), type: "popup", width: msg.width || 1180, height: msg.height || 800 })
       .catch(() => {});

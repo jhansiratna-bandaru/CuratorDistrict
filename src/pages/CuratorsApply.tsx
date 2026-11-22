@@ -8,6 +8,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import BrandHeader from "@/components/BrandHeader";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import Footer from "@/components/Footer";
 import RotatingBanner from "@/components/RotatingBanner";
 import banner1 from "@/assets/curator-banner-1.jpg";
@@ -101,7 +102,7 @@ export default function CuratorsApply() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <BrandHeader />
+      <BrandHeader /><MobileBottomNav />
       <main className="flex-1">
         <RotatingBanner images={BANNERS} className="border-b border-border">
           <div className="container mx-auto px-5 md:px-10 py-14 md:py-20 max-w-4xl">

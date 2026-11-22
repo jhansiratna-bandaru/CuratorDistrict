@@ -4,6 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { uniqueSlug, formatShowTime, showState } from "@/lib/liveCommunity";
 import { Radio, Plus, Loader2, Trash2, Square, Play, ExternalLink, X } from "lucide-react";
+
+/** datetime-local inputs expect local time, not UTC. */
+const toLocalInput = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 import { Link } from "react-router-dom";
 
 type Props = { ownerId: string; platform?: boolean };
@@ -29,11 +32,12 @@ export default function LiveShowsTab({ ownerId, platform = false }: Props) {
   const { data: shows } = useQuery({
     queryKey: ["curator-live-shows", ownerId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("live_shows")
         .select("*")
         .eq("owner_id", ownerId)
         .order("scheduled_at", { ascending: false });
+      if (error) throw error;
       const rows = data ?? [];
       const ids = rows.map((r: any) => r.id);
       const [{ data: pins }, { data: rsvps }, { data: msgs }] = await Promise.all([
@@ -92,34 +96,40 @@ export default function LiveShowsTab({ ownerId, platform = false }: Props) {
     toast({ title: editingId ? "Show updated" : "Show scheduled" });
   };
 
+  const refresh = () => qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+  // Runs one change and tells the curator if it didn't save.
+  const run = async (label: string, op: PromiseLike<{ error: any }>) => {
+    const { error } = await op;
+    if (error) toast({ title: `Couldn't ${label}`, description: error.message, variant: "destructive" });
+    refresh();
+    return !error;
+  };
+
   const setStatus = async (show: any, status: string) => {
     const patch: any = { status };
     if (status === "live") patch.started_at = new Date().toISOString();
     if (status === "ended") patch.ended_at = new Date().toISOString();
-    await supabase.from("live_shows").update(patch).eq("id", show.id);
-    qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+    await run("update the show", supabase.from("live_shows").update(patch).eq("id", show.id));
   };
 
   const removeShow = async (show: any) => {
-    await supabase.from("live_shows").delete().eq("id", show.id);
-    qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+    if (!window.confirm(`Delete "${show.title}"? Its chat and reminders go too.`)) return;
+    await run("delete the show", supabase.from("live_shows").delete().eq("id", show.id));
   };
 
   const addProduct = async (show: any, productId: string) => {
     if (show.pins.some((p: any) => p.product_id === productId)) return;
-    await supabase.from("live_show_products").insert({ show_id: show.id, product_id: productId, sort_order: show.pins.length });
-    qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+    await run("add the product", supabase.from("live_show_products").insert({ show_id: show.id, product_id: productId, sort_order: show.pins.length }));
   };
 
   const removeProduct = async (pinId: string) => {
-    await supabase.from("live_show_products").delete().eq("id", pinId);
-    qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+    await run("remove the product", supabase.from("live_show_products").delete().eq("id", pinId));
   };
 
   const markOnAir = async (show: any, pinId: string) => {
-    await supabase.from("live_show_products").update({ is_on_air: false }).eq("show_id", show.id);
-    await supabase.from("live_show_products").update({ is_on_air: true }).eq("id", pinId);
-    qc.invalidateQueries({ queryKey: ["curator-live-shows", ownerId] });
+    const off = await supabase.from("live_show_products").update({ is_on_air: false }).eq("show_id", show.id);
+    if (off.error) { toast({ title: "Couldn't change the on-air product", description: off.error.message, variant: "destructive" }); return; }
+    await run("put the product on air", supabase.from("live_show_products").update({ is_on_air: true }).eq("id", pinId));
   };
 
   return (
@@ -230,7 +240,7 @@ export default function LiveShowsTab({ ownerId, platform = false }: Props) {
                         cover_url: s.cover_url ?? "",
                         stream_url: s.stream_url ?? "",
                         replay_url: s.replay_url ?? "",
-                        scheduled_at: new Date(s.scheduled_at).toISOString().slice(0, 16),
+                        scheduled_at: toLocalInput(s.scheduled_at),
                       });
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
@@ -265,7 +275,7 @@ export default function LiveShowsTab({ ownerId, platform = false }: Props) {
                             >
                               {pin.is_on_air ? "On air" : "Set on air"}
                             </button>
-                            <button onClick={() => removeProduct(pin.id)} className="text-muted-foreground hover:text-destructive">
+                            <button onClick={() => removeProduct(pin.id)} aria-label="Remove product from show" className="p-2 -m-1 text-muted-foreground hover:text-destructive">
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>

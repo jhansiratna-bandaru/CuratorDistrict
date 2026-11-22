@@ -1,3 +1,5 @@
+import { openDealUrl } from "@/lib/openDeal";
+import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { trackAffiliateClick } from "@/hooks/useData";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +18,7 @@ interface ProductDetailPopupProps {
 }
 
 const ProductDetailPopup = ({ product, open, onOpenChange }: ProductDetailPopupProps) => {
+  const navigate = useNavigate();
   const { formatPrice } = useCurrency();
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
   const [whatsappUrl, setWhatsappUrl] = useState("");
@@ -37,10 +40,13 @@ const ProductDetailPopup = ({ product, open, onOpenChange }: ProductDetailPopupP
   const images = product.images && product.images.length > 0 ? product.images : [product.image];
 
   const handleViewDeal = async (listingId: string, url: string) => {
-    await trackAffiliateClick(listingId, product.id, product.category);
-    if (url && url !== "#") {
-      window.open(url, "_blank", "noopener,noreferrer");
+    if (product.storeType === "own") {
+      onOpenChange(false);
+      navigate(`/product/${product.id}`);
+      return;
     }
+    if (url && url !== "#") openDealUrl(url);
+    trackAffiliateClick(listingId, product.id, product.category).catch(() => {});
   };
 
   const prevImage = () => setCurrentImageIdx((i) => (i > 0 ? i - 1 : images.length - 1));
@@ -263,12 +269,13 @@ const ProductDetailPopup = ({ product, open, onOpenChange }: ProductDetailPopupP
           )}
 
           {/* Main CTA */}
+          {Boolean(product.variants?.length) && <p className="text-sm font-semibold text-foreground">{product.variants?.length} size / colour options</p>}
           {product.listings.length > 0 && (
             <button
               onClick={() => { const best = product.listings.find(l => l.price === product.bestPrice) || product.listings[0]; handleViewDeal(best.id, best.affiliateUrl); }}
               className="w-full gradient-gold text-primary-foreground py-3.5 rounded-full text-sm font-bold hover:opacity-90 transition shadow-warm flex items-center justify-center gap-2"
             >
-              <ShoppingBag className="h-4 w-4" /> View Deal — {formatPrice(product.bestPrice)}
+              <ShoppingBag className="h-4 w-4" /> {product.variants?.length ? 'Select variant' : 'View Deal'} — {product.variants?.length ? 'from ' : ''}{formatPrice(product.bestPrice)}
             </button>
           )}
 

@@ -119,7 +119,7 @@ const GlobalAmazonTab = () => {
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold text-foreground mb-1 flex items-center gap-2">
-        <Globe className="h-5 w-5 md:h-6 md:w-6 text-primary" /> Global Amazon Deals
+        <Globe className="h-5 w-5 md:h-6 md:w-6 text-primary" /> Global Amazon deals
       </h2>
       <p className="text-sm text-muted-foreground mb-5">
         Fetch trending deals & offers from Amazon globally. Select a category and marketplace to start.
@@ -205,20 +205,20 @@ const GlobalAmazonTab = () => {
             {results.map((product, idx) => (
               <div
                 key={idx}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-3 transition-all md:p-4 ${
-                  product.selected ? "border-accent bg-accent/5" : "border-[#E5E5E5] hover:border-accent/40"
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3 transition-all md:p-4 ${
+ product.selected ? "border-accent bg-accent/5" : "border-border hover:border-accent/40"
                 }`}
                 onClick={() => toggleSelect(idx)}
               >
                 {/* Checkbox */}
                 <div className={`mt-1 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${
-                  product.selected ? "border-accent bg-accent" : "border-[#E5E5E5]"
+ product.selected ? "border-accent bg-accent" : "border-border"
                 }`}>
                   {product.selected && <CheckCircle className="h-3.5 w-3.5 text-primary-foreground" />}
                 </div>
 
                 {/* Image */}
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E5E5E5] bg-[#F7F7F5] md:h-16 md:w-16">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary md:h-16 md:w-16">
                   {product.image ? (
                     <img src={product.image} alt="" className="w-full h-full object-contain" />
                   ) : (

@@ -126,7 +126,7 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
     () => selectUnderFifty(products).slice(0, 8),
     [products],
   );
-  const curatorLoved = useMemo(() => selectCuratorLoved(products).slice(0, 6), [products]);
+  const curatorLoved = useMemo(() => selectCuratorLoved(products).slice(0, 5), [products]);
   const hasSponsoredSlot = Boolean(banners?.length);
   const useHeroComposition = Boolean(featured && standardProducts.length >= (hasSponsoredSlot ? 7 : 8));
 
@@ -157,7 +157,7 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
 
   return (
     <section id="editorial-feed" className="border-t border-border/60 py-16 md:py-24" aria-labelledby="marketplace-heading">
-      <div className="px-4 md:px-12">
+      <div className="home-content-inset">
         <div className="mb-8 flex items-end justify-between gap-6 md:mb-10">
           <div>
             <p className="editorial-eyebrow mb-2">This week</p>
@@ -175,7 +175,7 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
           {marketTabs.map((tab, index) => {
             const selected = activeTab === tab;
             return (
-              <button
+              <Button variant="ghost"
                 key={tab}
                 id={`market-tab-${index}`}
                 role="tab"
@@ -184,10 +184,10 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
-                className={`home-market-tab shrink-0 snap-start px-5 py-3 text-[18px] transition-all duration-300 md:px-7 md:text-[20px] ${selected ? "my-1 rounded-full border border-foreground" : "border border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`home-market-tab shrink-0 snap-start px-6 py-3 text-[15px] transition-colors md:text-[16px] ${selected ? "my-1 rounded-full border border-foreground" : "border border-transparent text-muted-foreground hover:text-foreground"}`}
               >
                 {tab}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -267,10 +267,10 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
                 Fresh from <em className="font-normal italic">their shelves.</em>
               </h3>
             </div>
-            <div className="home-market-standard-grid grid grid-cols-2 items-stretch gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6">
+            <div className="home-market-standard-grid grid grid-cols-2 items-stretch gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-5">
               {curatorLoved.map((product) => (
                 <div key={product.id}>
-                  <DealCard product={product} ownerId={product.ownerId} />
+                  <DealCard product={product} ownerId={product.ownerId} homePresentation="standard" />
                 </div>
               ))}
             </div>
@@ -288,7 +288,7 @@ const HomeProductMarketplace = ({ beforeUnderFifty }: HomeProductMarketplaceProp
               </div>
             </div>
             <div className="home-market-grid grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6">
-              {underFifty.slice(0, 6).map((product) => <DealCard key={product.id} product={product} ownerId={product.ownerId} />)}
+              {underFifty.slice(0, 6).map((product) => <DealCard key={product.id} product={product} ownerId={product.ownerId} homePresentation="standard" />)}
             </div>
           </section>
         )}

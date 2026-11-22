@@ -28,10 +28,13 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch {}
   const { action } = body;
+  if (body.pod_catalogue_mode !== undefined && !['approved', 'all'].includes(body.pod_catalogue_mode)) {
+    return new Response(JSON.stringify({ error: 'Invalid catalogue choice' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  }
 
   try {
     if (action === "create") {
-      const { email, password, display_name, shop_slug, amazon_tag, allowed_pages, store_type } = body;
+      const { email, password, display_name, shop_slug, amazon_tag, allowed_pages, store_type, is_customizable } = body;
       if (!email || !password || !display_name || !shop_slug) {
         return new Response(JSON.stringify({ error: "Missing required fields" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
@@ -53,7 +56,9 @@ Deno.serve(async (req) => {
         display_name,
         shop_slug: slug,
         amazon_tag: amazon_tag || null,
-        store_type: store_type === "own" ? "own" : "affiliate",
+        store_type: store_type === "own" || is_customizable ? "own" : "affiliate",
+        is_customizable: Boolean(is_customizable),
+        pod_catalogue_mode: body.pod_catalogue_mode ?? 'approved',
         allowed_pages: allowed_pages?.length ? allowed_pages : ["products", "social", "analytics", "socials", "live"],
       });
       if (profErr) {
@@ -74,14 +79,16 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update") {
-      const { email, user_id, display_name, shop_slug, amazon_tag, allowed_pages, is_active, password, store_type } = body;
+      const { email, user_id, display_name, shop_slug, amazon_tag, allowed_pages, is_active, password, store_type, is_customizable } = body;
       if (!user_id) return new Response(JSON.stringify({ error: "user_id required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const patch: Record<string, any> = {};
+      if (body.pod_catalogue_mode !== undefined) patch.pod_catalogue_mode = body.pod_catalogue_mode;
       if (display_name !== undefined) patch.display_name = display_name;
       if (shop_slug !== undefined) patch.shop_slug = String(shop_slug).toLowerCase().replace(/[^a-z0-9-]/g, "-");
       if (amazon_tag !== undefined) patch.amazon_tag = amazon_tag || null;
       if (store_type !== undefined) patch.store_type = store_type === "own" ? "own" : "affiliate";
       if (allowed_pages !== undefined) patch.allowed_pages = allowed_pages;
+      if (is_customizable !== undefined) { patch.is_customizable = Boolean(is_customizable); if (is_customizable) patch.store_type = "own"; }
       if (is_active !== undefined) patch.is_active = is_active;
       if (Object.keys(patch).length) {
         const { error } = await admin.from("subadmin_profiles").update(patch).eq("user_id", user_id);

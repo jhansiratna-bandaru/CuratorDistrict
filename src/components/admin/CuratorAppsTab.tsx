@@ -52,9 +52,11 @@ export default function CuratorAppsTab() {
       supabase.from("curator_ambassadors" as any).select("*").order("created_at", { ascending: false }),
       supabase.from("lead_magnet_signups" as any).select("*").order("created_at", { ascending: false }),
     ]);
-    setApps((a.data as any) || []);
-    setAmbs((b.data as any) || []);
-    setSignups((c.data as any) || []);
+    const failed = [a, b, c].find((r) => r.error);
+    if (failed?.error) toast({ title: "Some outreach data didn't load", description: failed.error.message, variant: "destructive" });
+    if (!a.error) setApps((a.data as any) || []);
+    if (!b.error) setAmbs((b.data as any) || []);
+    if (!c.error) setSignups((c.data as any) || []);
     setLoading(false);
   };
   useEffect(() => { load(); }, []);
@@ -90,7 +92,8 @@ export default function CuratorAppsTab() {
 
   const remove = async (id: string) => {
     if (!confirm("Delete this lead?")) return;
-    await supabase.from("curator_applications").delete().eq("id", id);
+    const { error } = await supabase.from("curator_applications").delete().eq("id", id);
+    if (error) { toast({ title: "Couldn't delete", description: error.message, variant: "destructive" }); return; }
     load();
   };
 
@@ -113,7 +116,7 @@ export default function CuratorAppsTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><Inbox className="h-5 w-5" /> Curator Outreach</h2>
+        <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><Inbox className="h-5 w-5" /> Curator outreach</h2>
         <p className="text-xs text-muted-foreground mt-1">Move applicants from interest to an open shop. Track ambassadors and guide sign-ups.</p>
       </div>
 
@@ -191,9 +194,9 @@ export default function CuratorAppsTab() {
                       {isDue(a) && <span className="ml-auto px-2 py-0.5 rounded-full bg-primary/15 text-primary font-semibold">Due</span>}
                     </div>
                     <div className="flex gap-2">
-                      <button disabled={done} onClick={() => sendFollowUp(a)} className="flex-1 text-xs font-semibold bg-primary text-primary-foreground py-1.5 rounded-lg inline-flex items-center justify-center gap-1 disabled:opacity-40"><Send className="h-3 w-3" /> Send "{step.label}"</button>
+                      <button disabled={done} onClick={() => sendFollowUp(a)} className="flex-1 text-xs font-semibold bg-primary text-primary-foreground py-1.5 rounded-lg inline-flex items-center justify-center gap-1 disabled:opacity-40"><Send className="h-3 w-3" /> Open "{step.label}" email</button>
                       {a.phone && <button onClick={() => whatsapp(a)} className="text-xs font-semibold bg-secondary text-foreground px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" /> WhatsApp</button>}
-                      <button onClick={() => remove(a.id)} className="text-destructive p-1.5 hover:bg-destructive/10 rounded-lg"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => remove(a.id)} aria-label="Delete lead" className="text-destructive p-1.5 hover:bg-destructive/10 rounded-lg"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
                 );
@@ -214,7 +217,7 @@ export default function CuratorAppsTab() {
                   <td className="p-3 font-mono text-xs">{m.code}</td>
                   <td className="p-3">{refCounts[m.code]?.total ?? 0}</td>
                   <td className="p-3 font-semibold text-foreground">{refCounts[m.code]?.live ?? 0}</td>
-                  <td className="p-3 text-right"><button onClick={async () => { if (confirm("Remove ambassador?")) { await supabase.from("curator_ambassadors" as any).delete().eq("id", m.id); load(); } }} className="text-destructive p-1.5"><Trash2 className="h-3.5 w-3.5" /></button></td>
+                  <td className="p-3 text-right"><button onClick={async () => { if (confirm("Remove ambassador?")) { const { error } = await supabase.from("curator_ambassadors" as any).delete().eq("id", m.id); if (error) toast({ title: "Couldn't remove", description: error.message, variant: "destructive" }); else load(); } }} className="text-destructive p-1.5"><Trash2 className="h-3.5 w-3.5" /></button></td>
                 </tr>
               ))}
             </tbody>
@@ -232,7 +235,7 @@ export default function CuratorAppsTab() {
                   <td className="p-3 text-muted-foreground">{s.full_name || "—"}</td>
                   <td className="p-3 text-foreground">{s.guide === "30-products" ? "30 Products to Curate" : "How to Start Selling"}</td>
                   <td className="p-3 text-muted-foreground">{new Date(s.created_at).toLocaleDateString()}</td>
-                  <td className="p-3">{apps.some((a) => a.email.toLowerCase() === s.email) ? "Yes" : "Not yet"}</td>
+                  <td className="p-3">{apps.some((a) => a.email.trim().toLowerCase() === String(s.email || "").trim().toLowerCase()) ? "Yes" : "Not yet"}</td>
                 </tr>
               ))}
             </tbody>

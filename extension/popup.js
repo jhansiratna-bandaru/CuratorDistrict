@@ -12,20 +12,30 @@ let HOST_URL = "";
 if (EMBEDDED) {
   document.documentElement.classList.add("embedded");
   document.addEventListener("DOMContentLoaded", () => document.body.classList.add("embedded"));
-  window.addEventListener("message", (e) => {
-    if (e.data?.type === "cd-host-url" && typeof e.data.url === "string") {
-      HOST_URL = e.data.url;
-      const input = $("url");
-      if (input && !input.value) input.value = HOST_URL;
+  // The host page address comes from the browser itself, never from page
+  // messages, so the Amazon page's scripts cannot change it.
+  window.cdHostUrlReady = (async () => {
+    try {
+      const tab = await chrome.tabs.getCurrent();
+      if (tab?.url) HOST_URL = tab.url;
+    } catch {}
+    if (!HOST_URL) {
+      try {
+        const r = await chrome.runtime.sendMessage({ type: "cd-get-host-url" });
+        if (typeof r?.url === "string") HOST_URL = r.url;
+      } catch {}
     }
-  });
+    const fill = () => { const input = $("url"); if (HOST_URL && input && !input.value) input.value = HOST_URL; };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fill); else fill();
+    return HOST_URL;
+  })();
   const tellParent = (msg) => { try { parent.postMessage(msg, "*"); } catch {} };
   window.addEventListener("load", () => tellParent({ type: "cd-ready" }));
   window.cdTellParent = tellParent;
 }
 
 async function currentPageUrl() {
-  if (EMBEDDED) return HOST_URL;
+  if (EMBEDDED) return HOST_URL || (await window.cdHostUrlReady) || "";
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     return tab?.url || "";
@@ -420,6 +430,9 @@ function closePostModal() {
 }
 
 window.addEventListener("message", (e) => {
+  // Only the extension's own posting window may close itself.
+  const frame = $("postFrame");
+  if (e.origin !== new URL(APP_URL).origin || !frame || e.source !== frame.contentWindow) return;
   if (e.data?.type === "cd-post-close") closePostModal();
 });
 

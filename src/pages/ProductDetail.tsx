@@ -1,3 +1,4 @@
+import { openDealUrl } from "@/lib/openDeal";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useCart } from "@/hooks/useCart";
 import { useState, useEffect } from "react";
@@ -17,6 +18,12 @@ import { productShareUrl } from "@/lib/shareUrl";
 import { Star, ExternalLink, ArrowLeft, TrendingDown, CheckCircle, Bell, Sparkles, Share2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
+import ProductGallery from "@/components/ProductGallery";
+import { Button } from '@/components/ui/button';
+import { useWishlist } from "@/hooks/useWishlist";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { useFlashSale, formatCountdown } from "@/hooks/useFlashSales";
 
 const ProductDetail = () => {
   const { id, slug } = useParams<{ id?: string; slug?: string }>();
@@ -30,6 +37,7 @@ const ProductDetail = () => {
   const [shareOpen, setShareOpen] = useState(false);
   const [artworkUrl, setArtworkUrl] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
+  const [selectedVariantId, setSelectedVariantId] = useState('');
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [redirecting, setRedirecting] = useState(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("go") === "1",
@@ -59,6 +67,32 @@ const ProductDetail = () => {
     }
   }, [redirecting, rawProduct]);
 
+  const processedTop = rawProduct ? processProduct(rawProduct as any) : null;
+  const flash = useFlashSale(
+    processedTop?.id ?? "",
+    processedTop?.bestPrice ?? 0,
+    processedTop?.storeType === "own",
+  );
+  const { user } = useAuth();
+  const { isWishlisted, toggle } = useWishlist();
+  const { toast } = useToast();
+  const [trackBusy, setTrackBusy] = useState(false);
+
+  const trackPrice = async () => {
+    if (!processedTop) return;
+    if (!user) {
+      toast({ title: "Sign in to track prices", description: "We'll keep 30-day price trends for items you save." });
+      navigate("/login");
+      return;
+    }
+    if (isWishlisted(processedTop.id)) { navigate("/wishlist"); return; }
+    setTrackBusy(true);
+    const res = await toggle(processedTop.id);
+    setTrackBusy(false);
+    if ("error" in res) toast({ title: "Couldn't start tracking", description: res.error, variant: "destructive" });
+    else toast({ title: "Price tracking on", description: "See its 30-day price changes anytime in Saved." });
+  };
+
   if (redirecting) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -75,10 +109,8 @@ const ProductDetail = () => {
     .slice(0, 8);
 
   const handleViewDeal = async (listingId: string, affiliateUrl: string) => {
-    await trackAffiliateClick(listingId, productId);
-    if (affiliateUrl && affiliateUrl !== "#") {
-      window.open(affiliateUrl, "_blank", "noopener,noreferrer");
-    }
+    if (affiliateUrl && affiliateUrl !== "#") openDealUrl(affiliateUrl);
+    trackAffiliateClick(listingId, productId).catch(() => {});
   };
 
   if (isLoading) {
@@ -118,7 +150,16 @@ const ProductDetail = () => {
     );
   }
 
-  const product = processProduct(rawProduct as any);
+  const product = processedTop!;
+  const variants = product.variants ?? [];
+  const selectedVariant = variants.find(v => v.productId === selectedVariantId);
+  const purchaseId = selectedVariant?.productId ?? product.id;
+  const purchasePrice = selectedVariant
+    ? (flash ? flash.optionPrice(selectedVariant.price) : selectedVariant.price)
+    : flash?.price ?? product.bestPrice;
+  const purchaseTitle = selectedVariant ? `${product.title} — ${selectedVariant.title}` : product.title;
+  const purchaseImage = selectedVariant?.image || product.image;
+  const variantRequired = variants.length > 0 && !selectedVariant?.available;
   const lowestPrice = product.listings.length > 0
     ? Math.min(...product.listings.map((l) => l.price))
     : 0;
@@ -132,9 +173,12 @@ const ProductDetail = () => {
         </Link>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-10">
-          <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-            className="bg-card rounded-xl border border-border overflow-hidden aspect-square self-start">
-            <img src={product.image} alt={product.title} className="w-full h-full object-contain p-2" />
+          <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} className="self-start">
+            <ProductGallery
+              images={Array.from(new Set([purchaseImage, ...(product.images || [])].filter(Boolean)))}
+              videos={product.videos || []}
+              alt={product.title}
+            />
           </motion.div>
 
           <motion.div initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
@@ -178,8 +222,11 @@ const ProductDetail = () => {
               </div>
             )}
             <div className="price-typography flex items-end gap-2">
-              <span className="text-2xl font-extrabold text-foreground">${product.bestPrice}</span>
-              {product.originalPrice > product.bestPrice && (
+              <span className="text-2xl font-extrabold text-foreground">{variants.length && !selectedVariant ? 'From ' : ''}${purchasePrice.toFixed(2)}</span>
+              {flash && (
+                <span className="text-base text-muted-foreground line-through">${(selectedVariant ? selectedVariant.price : Math.max(product.originalPrice, product.bestPrice)).toFixed(2)}</span>
+              )}
+              {!flash && product.originalPrice > product.bestPrice && (
                 <>
                   <span className="text-base text-muted-foreground line-through">${product.originalPrice}</span>
                   <span className="text-xs font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-md">
@@ -188,6 +235,11 @@ const ProductDetail = () => {
                 </>
               )}
             </div>
+            {flash && (
+              <p className="inline-flex items-center gap-2 bg-destructive px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-destructive-foreground" role="status">
+                Flash sale · ends in <span className="tabular-nums">{formatCountdown(flash.remaining)}</span>
+              </p>
+            )}
             {product.shortDescription && (
               <p className="text-[13px] md:text-sm text-foreground/90 leading-relaxed font-medium">{product.shortDescription}</p>
             )}
@@ -209,28 +261,35 @@ const ProductDetail = () => {
                 onText={setCustomText}
               />
             )}
+            {variants.length > 0 && <label className="block space-y-2 text-sm font-semibold text-foreground">
+              <span>Size / colour</span>
+              <select aria-label="Size / colour" value={selectedVariant?.productId ?? ''} onChange={e => setSelectedVariantId(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-3 text-foreground">
+                <option value="">Select a variant</option>
+                {variants.map(v => <option key={v.productId} value={v.productId} disabled={!v.available}>{v.title} — ${(flash ? flash.optionPrice(v.price) : v.price).toFixed(2)}{!v.available ? ' · Unavailable' : ''}</option>)}
+              </select>
+            </label>}
             {/* Primary CTAs: Buy Now (own store) or View Deal (affiliate) + Share */}
             <div className="flex items-stretch gap-2 pt-1">
               {product.storeType === "own" ? (
-                <button
-                  disabled={product.allowCustomDesign && !artworkUrl}
+                <Button
+                  disabled={variantRequired || (product.allowCustomDesign && !artworkUrl)}
                   onClick={() => {
                     add({
-                      productId: product.id,
-                      title: product.title,
-                      image: product.image,
-                      price: product.bestPrice,
+                      productId: purchaseId,
+                      title: purchaseTitle,
+                      image: purchaseImage,
+                      price: purchasePrice,
                       ownerId: product.ownerId,
-                      customization: product.allowCustomDesign
-                        ? { artwork_url: artworkUrl ?? undefined, custom_text: customText.trim() || undefined }
+                      customization: product.allowCustomDesign || product.podProvider
+                        ? { artwork_url: artworkUrl ?? undefined, custom_text: customText.trim() || undefined, pod: product.podProvider ?? undefined }
                         : undefined,
                     });
                     navigate("/cart");
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 gradient-gold text-primary-foreground font-bold text-sm px-4 py-3.5 rounded-full shadow-warm hover:opacity-90 transition active:scale-[0.98] disabled:opacity-50"
                 >
-                  {product.allowCustomDesign && !artworkUrl ? "Upload your design first" : "Buy Now"}
-                </button>
+                  {variantRequired ? 'Select a variant' : product.allowCustomDesign && !artworkUrl ? "Upload your design first" : "Buy Now"}
+                </Button>
               ) : (
                 product.listings.length > 0 && (
                   <button
@@ -253,17 +312,23 @@ const ProductDetail = () => {
                 <Share2 className="h-4 w-4" />
               </button>
             </div>
-            <button className="flex items-center gap-1.5 text-xs font-medium text-accent bg-accent/10 px-3 py-2 rounded-lg hover:bg-accent/20 transition-colors w-fit">
-              <Bell className="h-3.5 w-3.5" /> Track Price
+            <button
+              type="button"
+              onClick={trackPrice}
+              disabled={trackBusy}
+              aria-pressed={isWishlisted(product.id)}
+              className="flex items-center gap-1.5 text-xs font-medium text-accent bg-accent/10 px-3 py-2 rounded-lg hover:bg-accent/20 transition-colors w-fit disabled:opacity-60"
+            >
+              <Bell className="h-3.5 w-3.5" /> {isWishlisted(product.id) ? "Tracking price · View in Saved" : "Track Price"}
             </button>
           </motion.div>
         </div>
 
         {/* Comparison table */}
-        <CuratorOffers productId={product.id} listings={product.listings} />
+        {!variants.length && <CuratorOffers productId={product.id} listings={product.listings} />}
 
         {/* Comparison table */}
-        {product.listings.length > 0 && (
+        {product.listings.length > 0 && !variants.length && (
           <section className="mb-10">
             <div className="flex items-center gap-3 mb-4">
               <span className="text-xl">📊</span>
@@ -339,8 +404,8 @@ const ProductDetail = () => {
                                     image: product.image,
                                     price: listing.price,
                                     ownerId: product.ownerId,
-                                    customization: product.allowCustomDesign
-                                      ? { artwork_url: artworkUrl ?? undefined, custom_text: customText.trim() || undefined }
+                                    customization: product.allowCustomDesign || product.podProvider
+                                      ? { artwork_url: artworkUrl ?? undefined, custom_text: customText.trim() || undefined, pod: product.podProvider ?? undefined }
                                       : undefined,
                                   });
                                   navigate("/cart");

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useWishlist } from "@/hooks/useWishlist";
 import { marketTabIds, type MarketTab, type MerchandisingContext } from "@/lib/homeMarketplace";
+import { groupPrintifyProducts } from '@/lib/printifyGroups';
 
 // Fetch all products with their best listing info
 export const useProducts = () => {
@@ -25,7 +26,7 @@ export const useProducts = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data || [];
+      return groupPrintifyProducts(data || []);
     },
   });
 };
@@ -158,6 +159,13 @@ export const useProduct = (idOrSlug: string) => {
         : query.ilike("slug", idOrSlug).maybeSingle());
 
       if (error) throw error;
+      if (data?.pod_provider === 'printify' && data.pod_account_id && data.pod_external_product_id) {
+        const { data: variants, error: variantError } = await supabase.from('products').select(select)
+          .eq('pod_account_id', data.pod_account_id).eq('pod_external_product_id', data.pod_external_product_id)
+          .order('created_at', { ascending: false });
+        if (variantError) throw variantError;
+        return groupPrintifyProducts(variants ?? [data])[0] ?? data;
+      }
       return data;
     },
     enabled: !!idOrSlug,
@@ -294,6 +302,36 @@ export interface AiCatalogSearchResult {
   plan: AiSearchGroup[];
 }
 
+/**
+ * The AI search function answers with two group lists: `plan` sections and
+ * recommended `collections`. Shoppers should see both, so merge them here.
+ */
+export const mapAiSearchPayload = (payload: any): AiCatalogSearchResult => {
+  const groups: AiSearchGroup[] = [];
+  const seen = new Set<string>();
+  const push = (title: string, why: string, ids: unknown) => {
+    const productIds = Array.isArray(ids) ? ids.map(String) : [];
+    if (!productIds.length) return;
+    const key = `${title}|${productIds.join(",")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    groups.push({ title, why, productIds });
+  };
+
+  (Array.isArray(payload?.plan) ? payload.plan : []).forEach((group: any) =>
+    push(String(group?.title || "Curated picks"), String(group?.why || ""), group?.productIds),
+  );
+  (Array.isArray(payload?.collections) ? payload.collections : []).forEach((collection: any) =>
+    push(String(collection?.name || "Curator collection"), String(collection?.why || ""), collection?.productIds),
+  );
+
+  return {
+    intro: String(payload?.intro || ""),
+    budgetNote: String(payload?.budgetNote || ""),
+    plan: groups,
+  };
+};
+
 /** AI ranking for all non-empty storefront searches; IDs are hydrated from the live catalog. */
 export const useAiCatalogSearch = (query: string) => {
   const normalizedQuery = query.trim();
@@ -306,15 +344,7 @@ export const useAiCatalogSearch = (query: string) => {
       if (error) throw error;
       if ((data as any)?.error) throw new Error((data as any).error);
       const payload = (data || {}) as any;
-      return {
-        intro: String(payload.intro || ""),
-        budgetNote: String(payload.budgetNote || ""),
-        plan: (Array.isArray(payload.plan) ? payload.plan : []).map((group: any) => ({
-          title: String(group?.title || "Curated picks"),
-          why: String(group?.why || ""),
-          productIds: Array.isArray(group?.productIds) ? group.productIds.map(String) : [],
-        })),
-      };
+      return mapAiSearchPayload(payload);
     },
     enabled: normalizedQuery.length >= 2,
     retry: false,
@@ -358,22 +388,28 @@ export const useClickStats = () => {
   return useQuery({
     queryKey: ["click-stats"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("affiliate_clicks")
-        .select(`
-          *,
-          platform_listings(
-            price,
-            platforms(name),
-            products(title, category_id, categories(name))
-          )
-        `)
-        .order("clicked_at", { ascending: false })
-        .limit(1000);
-
-      if (error) throw error;
-      return data || [];
+      // Page through every click (the API returns at most 1,000 rows per request).
+      const all: any[] = [];
+      for (let page = 0; page < 20; page++) {
+        const { data, error } = await supabase
+          .from("affiliate_clicks")
+          .select(`
+            *,
+            platform_listings(
+              price,
+              platforms(name),
+              products(title, category_id, categories(name))
+            )
+          `)
+          .order("clicked_at", { ascending: false })
+          .range(page * 1000, page * 1000 + 999);
+        if (error) throw error;
+        all.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
     },
+    staleTime: 60_000,
   });
 };
 

@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireStaff, serviceClient } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,9 +11,26 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { mode, title, description, tone, instruction, currentPrompt, category, field } = await req.json();
+    const body = await req.json().catch(() => ({}));
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
+
+    // Public homepage spotlight captions: product chosen by id, fixed prompt,
+    // cached server-side so each product version is generated at most once.
+    if (body?.mode === "spotlight") return await spotlightCaption(String(body?.product_id || ""), LOVABLE_API_KEY);
+
+    const caller = await requireStaff(req);
+    if (caller instanceof Response) return caller;
+
+    const clip = (v: unknown, n = 6000) => (typeof v === "string" ? v.slice(0, n) : v == null ? "" : String(v).slice(0, n));
+    const mode = clip(body?.mode, 40);
+    const title = clip(body?.title, 500);
+    const description = clip(body?.description, 8000);
+    const tone = clip(body?.tone, 300);
+    const instruction = clip(body?.instruction, 4000);
+    const currentPrompt = clip(body?.currentPrompt, 6000);
+    const category = clip(body?.category, 200);
+    const field = clip(body?.field, 40);
 
     const styleHint = tone || "engaging, clear, benefit-focused, no marketplace branding (do NOT mention Amazon)";
 
@@ -89,3 +107,53 @@ serve(async (req) => {
     });
   }
 });
+
+const SPOTLIGHT_INSTRUCTION = "Write one short editorial spotlight caption of 6 to 10 words for this product. Express its actual purpose or style using only facts in its title and description. No pricing, invented benefits, superlatives, hashtags, calls to action, quotes or preamble. Return the caption only.";
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function spotlightCaption(productId: string, apiKey: string) {
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  if (!/^[0-9a-f-]{36}$/i.test(productId)) return reply({ error: "product_id required" }, 400);
+  const db = serviceClient();
+  const { data: product } = await db
+    .from("products")
+    .select("id, title, short_description, full_description, is_hidden")
+    .eq("id", productId)
+    .maybeSingle();
+  if (!product || product.is_hidden) return reply({ result: "" });
+  const desc = String(product.full_description || product.short_description || "").trim().slice(0, 4000);
+  const hash = await sha256(`${product.title}\n${desc}`);
+  const { data: cached } = await db
+    .from("product_spotlight_captions")
+    .select("caption, content_hash")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (cached && cached.content_hash === hash) return reply({ result: cached.caption });
+
+  const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "google/gemini-3-flash-preview",
+      messages: [
+        { role: "system", content: "You write short, factual editorial captions for products. Return ONLY the caption as plain text." },
+        { role: "user", content: `${SPOTLIGHT_INSTRUCTION}\n\nTitle: ${product.title}\nDescription: ${desc}` },
+      ],
+    }),
+  });
+  if (!resp.ok) {
+    console.error("spotlight caption AI error", resp.status);
+    return reply({ result: cached?.caption || "" });
+  }
+  const data = await resp.json();
+  const caption = String(data?.choices?.[0]?.message?.content || "").trim().replace(/^["'`]+|["'`]+$/g, "").slice(0, 200);
+  if (caption) {
+    await db.from("product_spotlight_captions").upsert({ product_id: productId, content_hash: hash, caption, created_at: new Date().toISOString() });
+  }
+  return reply({ result: caption });
+}

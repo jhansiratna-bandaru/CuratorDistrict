@@ -120,7 +120,7 @@ export default function ZernioHistoryTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <Send className="h-6 w-6 text-primary" /> Zernio · History
+            <Send className="h-6 w-6 text-primary" /> Publish history
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
             Live progress of background jobs and a log of recent pushes & video generations.
@@ -131,7 +131,7 @@ export default function ZernioHistoryTab() {
             onClick={requestNotif}
             className="px-3 py-2 rounded-xl bg-secondary text-foreground text-sm font-semibold border border-border inline-flex items-center gap-2"
           >
-            {notifGranted ? <Bell className="h-4 w-4 text-green-600" /> : <BellOff className="h-4 w-4" />}
+            {notifGranted ? <Bell className="h-4 w-4 text-deal-green" /> : <BellOff className="h-4 w-4" />}
             {notifGranted ? "Notifications on" : "Enable notifications"}
           </button>
           <button
@@ -178,7 +178,7 @@ export default function ZernioHistoryTab() {
                       {j.status === "running" || j.status === "queued" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
                       ) : j.status === "succeeded" ? (
-                        <CheckCircle className="h-3.5 w-3.5 text-green-600" />
+                        <CheckCircle className="h-3.5 w-3.5 text-deal-green" />
                       ) : (
                         <AlertCircle className="h-3.5 w-3.5 text-destructive" />
                       )}
@@ -292,7 +292,7 @@ export default function ZernioHistoryTab() {
                       <span
                         className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
                           v.status === "ready"
-                            ? "bg-green-500/10 text-green-600"
+ ? "bg-deal-green/10 text-deal-green"
                             : v.status === "failed"
                               ? "bg-destructive/10 text-destructive"
                               : "bg-primary/10 text-primary"

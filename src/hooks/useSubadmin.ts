@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { groupPrintifyProducts } from '@/lib/printifyGroups';
 
 export interface SubadminProfile {
   user_id: string;
@@ -71,7 +72,7 @@ export const useSubadminProducts = (ownerId: string | undefined) => {
         .eq("is_hidden", false)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data || [];
+      return groupPrintifyProducts(data || []);
     },
     enabled: !!ownerId,
   });

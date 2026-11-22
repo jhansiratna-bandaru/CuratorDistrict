@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Plus, Trash2, Truck } from "lucide-react";
 
@@ -37,8 +38,8 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
   const { toast } = useToast();
   const [zones, setZones] = useState<Zone[]>([]);
   const [settings, setSettings] = useState({
-    cod_enabled: true,
-    online_enabled: false,
+    cod_enabled: false,
+    online_enabled: true,
     tax_percent: 0,
     handling_fee: 0,
     default_rate: 0,
@@ -61,9 +62,9 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
       if (s) {
         const r = s as any;
         setSettings({
-          cod_enabled: r.cod_enabled,
-          online_enabled: r.online_enabled,
-          tax_percent: Number(r.tax_percent),
+          cod_enabled: false,
+          online_enabled: true,
+          tax_percent: 0,
           handling_fee: Number(r.handling_fee),
           default_rate: Number(r.default_rate),
           tracking_note: r.tracking_note ?? "",
@@ -80,7 +81,7 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
     setSaving(true);
     const { error } = await supabase
       .from("store_settings")
-      .upsert({ owner_id: ownerId, ...settings } as any, { onConflict: "owner_id" });
+      .upsert({ owner_id: ownerId, ...settings, cod_enabled: false, online_enabled: true, tax_percent: 0 } as any, { onConflict: "owner_id" });
     setSaving(false);
     toast(
       error
@@ -109,7 +110,11 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
   };
 
   const deleteZone = async (zone: Zone, idx: number) => {
-    if (zone.id) await supabase.from("shipping_zones").delete().eq("id", zone.id);
+    if (zone.id) {
+      if (!window.confirm(`Delete the "${zone.name || "unnamed"}" delivery zone?`)) return;
+      const { error } = await supabase.from("shipping_zones").delete().eq("id", zone.id);
+      if (error) { toast({ title: "Could not delete zone", description: error.message, variant: "destructive" }); return; }
+    }
     setZones((prev) => prev.filter((_, i) => i !== idx));
   };
 
@@ -131,28 +136,10 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
           <Truck className="h-4 w-4" /> Checkout & payment
         </h3>
         <div className="grid sm:grid-cols-2 gap-4">
-          {[
-            { k: "cod_enabled" as const, label: "Cash on delivery", hint: "Customer pays the courier on arrival." },
-            { k: "online_enabled" as const, label: "Online payment", hint: "Show a pay-online option; you send the payment link after confirming." },
-          ].map((t) => (
-            <label key={t.k} className="flex items-start gap-3 border border-border rounded-xl p-3.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings[t.k]}
-                onChange={(e) => setSettings({ ...settings, [t.k]: e.target.checked })}
-                className="mt-1"
-              />
-              <span>
-                <span className="block text-sm text-foreground font-medium">{t.label}</span>
-                <span className="block text-[11px] text-muted-foreground">{t.hint}</span>
-              </span>
-            </label>
-          ))}
-
+          <p className="sm:col-span-2 text-sm text-foreground">Stripe online payment · USD · United States</p>
           {([
             ["default_rate", "Standard delivery rate", "Used when no zone matches"],
             ["handling_fee", "Handling fee", "Added to every order"],
-            ["tax_percent", "Tax %", "Applied on items + delivery"],
           ] as const).map(([key, label, hint]) => (
             <div key={key}>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">{label}</label>
@@ -201,25 +188,25 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
             />
           </div>
         </div>
-        <button
+        <Button
           onClick={saveSettings}
           disabled={saving}
           className="mt-4 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save settings"}
-        </button>
+        </Button>
       </section>
 
       {/* Zones */}
       <section className="bg-card rounded-2xl border border-border p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-bold text-foreground">Delivery zones</h3>
-          <button
+          <Button
             onClick={() => setZones([...zones, blankZone(ownerId, zones.length)])}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-secondary border border-border text-xs font-medium text-foreground"
           >
             <Plus className="h-3.5 w-3.5" /> Add zone
-          </button>
+          </Button>
         </div>
 
         {zones.length === 0 && (
@@ -252,8 +239,8 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
               <div>
                 <label className="block text-[11px] text-muted-foreground mb-1">Regions / cities (comma separated)</label>
                 <input
-                  value={z.regions.join(", ")}
-                  onChange={(e) => patchZone(idx, { regions: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
+                  defaultValue={z.regions.join(", ")}
+                  onBlur={(e) => patchZone(idx, { regions: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
                   placeholder="Karnataka, Mumbai, Delhi"
                   className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground"
                 />
@@ -261,8 +248,8 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
               <div>
                 <label className="block text-[11px] text-muted-foreground mb-1">Postcode prefixes (comma separated)</label>
                 <input
-                  value={z.postcode_prefixes.join(", ")}
-                  onChange={(e) => patchZone(idx, { postcode_prefixes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
+                  defaultValue={z.postcode_prefixes.join(", ")}
+                  onBlur={(e) => patchZone(idx, { postcode_prefixes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
                   placeholder="560, 400, 110"
                   className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground"
                 />
@@ -293,19 +280,19 @@ const StoreDeliveryTab = ({ ownerId }: Props) => {
                   Active
                 </label>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     onClick={() => deleteZone(z, idx)}
                     className="p-2 rounded-lg text-muted-foreground hover:text-destructive"
                     aria-label="Delete zone"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => saveZone(z, idx)}
                     className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                   >
                     Save zone
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

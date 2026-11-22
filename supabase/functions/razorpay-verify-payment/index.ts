@@ -18,6 +18,7 @@ const hmacSha256Hex = async (secret: string, message: string) => {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  return new Response(JSON.stringify({ error: 'Razorpay verification has been retired. Please contact the administrator for historical payments.' }), { status: 410, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   const restricted = await enforceMaintenance(req);
   if (restricted) return restricted;
 
@@ -69,7 +70,8 @@ Deno.serve(async (req) => {
 
     // Hand made-to-order items to the print partner (no-op unless automatic mode is on).
     try {
-      await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/printify-fulfill`, {
+      for (const provider of ['printify', 'printful']) {
+      const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${provider}-fulfill`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -77,6 +79,8 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({ action: 'auto_submit', order_id: orderId }),
       });
+      if (!response.ok) console.error('Print partner auto submission failed', provider, response.status);
+      }
     } catch (e) {
       console.error('printify auto submit failed', e);
     }

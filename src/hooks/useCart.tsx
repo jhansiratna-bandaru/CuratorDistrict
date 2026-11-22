@@ -5,6 +5,8 @@ export interface CartCustomization {
   artwork_url?: string;
   /** Optional personalisation text printed with the design. */
   custom_text?: string;
+  /** Print partner for made-to-order items. */
+  pod?: "printify" | "printful";
 }
 
 export interface CartItem {
@@ -24,6 +26,7 @@ interface CartCtx {
   subtotal: number;
   add: (item: Omit<CartItem, "qty">, qty?: number) => { replaced: boolean };
   setQty: (productId: string, qty: number) => void;
+  setCustomization: (productId: string, customization: CartCustomization) => void;
   remove: (productId: string) => void;
   clear: () => void;
 }
@@ -77,6 +80,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     );
 
   const remove = (productId: string) => setItems((prev) => prev.filter((i) => i.productId !== productId));
+  const setCustomization = (productId: string, customization: CartCustomization) => setItems(prev=>prev.map(item=>item.productId === productId ? { ...item,customization } : item));
   const clear = () => setItems([]);
 
   const value = useMemo<CartCtx>(
@@ -87,6 +91,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       subtotal: items.reduce((n, i) => n + i.qty * i.price, 0),
       add,
       setQty,
+      setCustomization,
       remove,
       clear,
     }),

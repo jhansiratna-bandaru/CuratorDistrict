@@ -71,8 +71,21 @@ async function uniqueCode(admin: any, base: string) {
 }
 
 
+const AMAZON_HOST_RE = /(^|\.)amazon\.(com|ca|co\.uk|de|fr|it|es|in|co\.jp|com\.au|com\.br|com\.mx|nl|se|pl|sg|ae|sa|com\.tr|eg|com\.be)$/i;
+const SHORT_HOSTS = new Set(["amzn.to", "a.co", "amzn.eu", "amzn.in", "amzn.asia"]);
+
+function hostOf(raw: string) {
+  try { return new URL(raw).hostname.toLowerCase(); } catch { return ""; }
+}
+function isAmazonUrl(raw: string) {
+  try {
+    const u = new URL(raw);
+    return (u.protocol === "https:" || u.protocol === "http:") && AMAZON_HOST_RE.test(u.hostname);
+  } catch { return false; }
+}
+
 async function resolveShortAmazon(url: string) {
-  if (!/amzn\.to|a\.co\//i.test(url)) return url;
+  if (!SHORT_HOSTS.has(hostOf(url))) return url;
   try {
     const res = await fetch(url, { redirect: "follow" });
     return res.url || url;
@@ -81,15 +94,17 @@ async function resolveShortAmazon(url: string) {
   }
 }
 
-function buildTarget(rawUrl: string, tag: string) {
+function buildTarget(rawUrl: string, tag: string, allowNonAmazon = false) {
   let u: URL;
   try {
     u = new URL(rawUrl);
   } catch {
     throw new Error("That doesn't look like a valid link.");
   }
-  if (!/amazon\./i.test(u.hostname)) {
-    // Non-Amazon links pass through untouched.
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("That doesn't look like a valid link.");
+  if (!AMAZON_HOST_RE.test(u.hostname)) {
+    // Only store links saved on a catalogue product may point elsewhere.
+    if (!allowNonAmazon) throw new Error("Only Amazon product links can be converted.");
     return u.toString();
   }
   const asin = rawUrl.match(ASIN_RE)?.[1];
@@ -111,6 +126,11 @@ Deno.serve(async (req) => {
     if (!code || code === "deeplink") return json({ ok: true, service: "curator-district-deeplink" });
     const { data } = await admin.from("deep_links").select("id,target_url,clicks").eq("code", code).maybeSingle();
     if (!data) return Response.redirect(PUBLIC_SITE, 302);
+    // Only redirect to Amazon or to a store link saved on a catalogue product.
+    if (!isAmazonUrl(data.target_url)) {
+      const { data: listing } = await admin.from("platform_listings").select("id").eq("affiliate_url", data.target_url).limit(1).maybeSingle();
+      if (!listing) return Response.redirect(PUBLIC_SITE, 302);
+    }
     admin.from("deep_links").update({ clicks: (data.clicks || 0) + 1 }).eq("id", data.id).then(() => {});
     return new Response(null, { status: 302, headers: { Location: data.target_url, "Cache-Control": "no-store" } });
   }
@@ -169,7 +189,13 @@ Deno.serve(async (req) => {
     }
 
     const resolved = await resolveShortAmazon(inputUrl);
-    const target = buildTarget(resolved, tag);
+    // A product's own saved store link may be non-Amazon; caller-pasted links must be Amazon.
+    let productListingUrls: string[] = [];
+    if (productId) {
+      const { data: rows } = await admin.from("platform_listings").select("affiliate_url").eq("product_id", productId);
+      productListingUrls = (rows ?? []).map((r: any) => r.affiliate_url).filter(Boolean);
+    }
+    const target = buildTarget(resolved, tag, productListingUrls.includes(inputUrl));
 
     // reuse an existing link for the same target + owner
     let existingQuery = admin.from("deep_links").select("code").eq("target_url", target);

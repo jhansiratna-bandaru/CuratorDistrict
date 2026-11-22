@@ -1,34 +1,50 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useProducts, useCategories, usePlatforms, useClickStats } from "@/hooks/useData";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import {
   ShoppingBag, Plus, Trash2, LogOut, LayoutDashboard, Package, Tag, Edit, Link2, ExternalLink,
   Store, Send, CheckCircle, AlertCircle, Loader2, RefreshCw, Wand2, TreePine, BarChart3, TrendingUp, MapPin, MousePointer, MessageCircle, Settings, Globe, Mail, Image as ImageIcon, Zap, Film, Sparkles, Check, Users, Bot,
-  Truck, Megaphone, Workflow, Activity, ShieldCheck, Plug, Radio,
+  Truck, Megaphone, Workflow, Activity, ShieldCheck, Plug, Radio, Search, ChevronDown, Menu, X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import GlobalAmazonTab from "@/components/admin/GlobalAmazonTab";
 import AiProductChatTab from "@/components/admin/AiProductChatTab";
 import BannersTab from "@/components/admin/BannersTab";
+import DiscoveryTilesTab from "@/components/admin/DiscoveryTilesTab";
 import BrandsTab from "@/components/admin/BrandsTab";
 import ZernioTab from "@/components/admin/ZernioTab";
 import InstagramTab from "@/components/admin/InstagramTab";
 import IntegrationsTab from "@/components/admin/IntegrationsTab";
 import SubAdminsTab from "@/components/admin/SubAdminsTab";
 import SubUserAccessTab from "@/components/admin/SubUserAccessTab";
+import ManagedShopsTab from "@/components/admin/ManagedShopsTab";
+import { SubTabs } from "@/components/admin/ui/AdminKit";
+import AdminShopPicker from "@/components/admin/AdminShopPicker";
+import ProductVideoUploader from "@/components/admin/ProductVideoUploader";
+import { useManagedShops, useAllShops, useMainShop } from "@/hooks/useManagedShops";
+import DashboardTab from "@/components/admin/DashboardTab";
+import ClickAnalyticsTab from "@/components/admin/ClickAnalyticsTab";
+import EmailsTab from "@/components/admin/EmailsTab";
+import EmailSetupTab from "@/components/admin/EmailSetupTab";
 import ExpiredProductsTab from "@/components/admin/ExpiredProductsTab";
 import CuratorAppsTab from "@/components/admin/CuratorAppsTab";
 import PageAnalyticsTab from "@/components/admin/PageAnalyticsTab";
 import CardDesignTab from "@/components/admin/CardDesignTab";
+import EnhancePromptsTab from "@/components/admin/EnhancePromptsTab";
+import { useEnhanceStyles } from "@/hooks/useEnhanceStyles";
 import SubshopAnalyticsTab from "@/components/admin/SubshopAnalyticsTab";
 import { autoPushProductIfEnabled } from "@/lib/zernioAutoPush";
 import { runN8nWorkflows } from "@/lib/n8n";
 import AiPostSettingsTab from "@/components/admin/AiPostSettingsTab";
 import N8nTab from "@/components/admin/N8nTab";
 import ApiWebhooksTab from "@/components/admin/ApiWebhooksTab";
+import MetaIntegrationTab from "@/components/admin/MetaIntegrationTab";
+import ReelWebhooksTab from "@/components/admin/ReelWebhooksTab";
+import PrintOnDemandTab from "@/components/admin/PrintOnDemandTab";
+import SendToStudioButton from "@/components/admin/SendToStudioButton";
 import WhatsAppTab from "@/components/admin/WhatsAppTab";
 import { rewriteAffiliateTag } from "@/hooks/useSubadmin";
 import { productShareUrl } from "@/lib/shareUrl";
@@ -37,11 +53,17 @@ import CollectionsManager from "@/components/CollectionsManager";
 import CollectionSelect, { linkProductToCollection } from "@/components/CollectionSelect";
 import BrandSelect from "@/components/BrandSelect";
 import AiPostPublishButton from "@/components/admin/AiPostPublishButton";
+import AiPostPreviewDialog from "@/components/admin/AiPostPreviewDialog";
 import OrdersManager from "@/components/admin/OrdersManager";
 import StoreDeliveryTab from "@/components/admin/StoreDeliveryTab";
 import OwnProductTab from "@/components/admin/OwnProductTab";
+import GrowthTab from "@/components/admin/GrowthTab";
 import MerchandisingTab from "@/components/admin/MerchandisingTab";
 import LiveShowsTab from "@/components/subadmin/LiveShowsTab";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import logoIcon from "@/assets/cd-logo.png";
+import "@/styles/reference-ui.css";
 
 
 // Hide upstream billing/quota wording from end-users; show a generic message.
@@ -61,14 +83,34 @@ const InputField = ({ label, ...props }: any) => (
 );
 
 
-type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "whatsapp" | "linktree" | "banners" | "live" | "integrations" | "subadmins" | "sub-access" | "subshop-analytics" | "curators" | "expired" | "card-design" | "merchandising" | "settings";
+type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "meta" | "reel-webhooks" | "whatsapp" | "linktree" | "banners" | "seasons-moods" | "live" | "integrations" | "print-on-demand" | "subadmins" | "sub-access" | "managed-shops" | "subshop-analytics" | "curators" | "expired" | "card-design" | "enhance-prompts" | "merchandising" | "growth" | "emails" | "email-setup" | "settings";
+const ADMIN_TAB_IDS = new Set<string>(["dashboard", "analytics", "page-analytics", "products", "orders", "own-products", "delivery", "categories", "brands", "links", "ai-assistant", "amazon-account", "amazon-global", "zernio", "instagram", "post-settings", "n8n", "api", "meta", "reel-webhooks", "whatsapp", "linktree", "banners", "seasons-moods", "live", "integrations", "print-on-demand", "subadmins", "sub-access", "managed-shops", "subshop-analytics", "curators", "expired", "card-design", "enhance-prompts", "merchandising", "growth", "emails", "email-setup", "settings"]);
+// Pages whose own component has no page title; the admin shell shows it for them.
+const TITLED_BY_SHELL: string[] = ["orders", "delivery", "live", "brands"];
+// Related pages shown as one menu entry with sections. Each section keeps its own ?tab= id so old links still work.
+const MERGED_PAGES: { label: string; hint: string; sections: { id: AdminTab; label: string }[] }[] = [
+  { label: "Analytics", hint: "Clicks, visitors and shop stats", sections: [{ id: "analytics", label: "Clicks" }, { id: "page-analytics", label: "Visitors & pages" }, { id: "subshop-analytics", label: "Shop stats" }] },
+  { label: "Amazon & Linktree", hint: "Amazon connection, global deals and Linktree import", sections: [{ id: "amazon-account", label: "Amazon account" }, { id: "amazon-global", label: "Global deals" }, { id: "linktree", label: "Linktree" }] },
+  { label: "AI & post settings", hint: "Brand voice, Master Skills, AI keys, video engines and music", sections: [{ id: "post-settings", label: "Posts & Master Skills" }, { id: "integrations", label: "AI, video & music" }] },
+  { label: "Shops", hint: "Create shops, choose their pages and pick your main shop", sections: [{ id: "subadmins", label: "Shops" }, { id: "sub-access", label: "Page access" }, { id: "managed-shops", label: "Your managed shops" }] },
+  { label: "API & webhooks", hint: "API keys, endpoints and the reel studio connection", sections: [{ id: "api", label: "API keys" }, { id: "reel-webhooks", label: "Reel studio" }] },
+];
+const mergedFor = (tab: string) => MERGED_PAGES.find((m) => m.sections.some((x) => x.id === tab));
+const HIDDEN_IN_MENU = new Set<string>(MERGED_PAGES.flatMap((m) => m.sections.slice(1).map((x) => x.id)));
+
+const tabFromUrl = (v: string | null): AdminTab => (v && ADMIN_TAB_IDS.has(v) ? (v as AdminTab) : "dashboard");
 
 const AdminPanel = () => {
   const { user, isAdmin, loading, signOut } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => tabFromUrl(searchParams.get("tab")));
+  useEffect(() => { setActiveTab(tabFromUrl(searchParams.get("tab"))); }, [searchParams]);
+  const [sectionQuery, setSectionQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState<string[]>(["Overview"]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const { data: products } = useProducts();
   const { data: categories } = useCategories();
@@ -77,6 +119,10 @@ const AdminPanel = () => {
 
   const [productCategoryFilter, setProductCategoryFilter] = useState<string | null>(null);
   const [productStoreFilter, setProductStoreFilter] = useState<string>("");
+  const [productSearch, setProductSearch] = useState("");
+  const [productStatus, setProductStatus] = useState<"all" | "active" | "expired" | "featured">("all");
+  const [productLimit, setProductLimit] = useState(30);
+  useEffect(() => { setProductLimit(30); }, [productSearch, productStatus, productStoreFilter, productCategoryFilter]);
 
   const [editingCategory, setEditingCategory] = useState<{ id: string; name: string; icon: string } | null>(null);
 
@@ -99,10 +145,8 @@ const AdminPanel = () => {
   // Display-image selection (which gallery images appear on the public product card)
   const [displayImagesAmazon, setDisplayImagesAmazon] = useState<string[]>([]);
   const [displayImagesProduct, setDisplayImagesProduct] = useState<string[]>([]);
-  // Dashboard date range filter
-  const [dashRange, setDashRange] = useState<"all" | "today" | "3d" | "7d" | "30d" | "custom">("7d");
-  const [dashFrom, setDashFrom] = useState<string>("");
-  const [dashTo, setDashTo] = useState<string>("");
+  const [amazonVideos, setAmazonVideos] = useState<string[]>([]);
+  const [productVideos, setProductVideos] = useState<string[]>([]);
 
   const [showListingForm, setShowListingForm] = useState(false);
   const [listingProductId, setListingProductId] = useState("");
@@ -122,17 +166,21 @@ const AdminPanel = () => {
   // Brand assignment
   const [productBrandId, setProductBrandId] = useState("");
   const [amazonBrandId, setAmazonBrandId] = useState("");
-  const { data: mainShopOwnerId } = useQuery({
-    queryKey: ["main-shop-owner"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("subadmin_profiles")
-        .select("user_id")
-        .eq("shop_slug", "shopnyrahomeco")
-        .maybeSingle();
-      return (data?.user_id as string) || null;
-    },
-  });
+  const { data: mainShop } = useMainShop();
+  const mainShopOwnerId = mainShop?.user_id || null;
+
+  // Shop picker: which sub-shop new data is added to
+  const { shops: managedShops } = useManagedShops();
+  const { data: everyShop = [] } = useAllShops();
+  const [pickedShopId, setPickedShopId] = useState("");
+  const mainShopRow = everyShop.find((x) => x.user_id === mainShopOwnerId) || mainShop || undefined;
+  const pickerShops = [
+    ...(activeTab === "own-products" && user ? [{ user_id: user.id, display_name: "Admin store", shop_slug: "admin", store_type: "own", is_active: true }] : []),
+    ...(activeTab !== "own-products" && mainShopRow ? [mainShopRow] : []),
+    ...managedShops.filter((x) => x.user_id !== mainShopOwnerId && x.user_id !== user?.id),
+  ];
+  const targetOwnerId = (pickerShops.some((x) => x.user_id === pickedShopId) ? pickedShopId : pickerShops[0]?.user_id) || mainShopOwnerId || null;
+  const showShopPicker = ["links", "products", "own-products"].includes(activeTab);
 
   // All curator shops (used to group the admin product list by store)
   const { data: allShops } = useQuery({
@@ -155,6 +203,8 @@ const AdminPanel = () => {
   const [selectedEnhanceImages, setSelectedEnhanceImages] = useState<string[]>([]);
   const [enhancePrompt, setEnhancePrompt] = useState("Clean white studio background, soft shadow, vibrant colors, sharp focus");
   const [enhanceInstruction, setEnhanceInstruction] = useState("");
+  const { styles: enhanceStyles } = useEnhanceStyles();
+  const [enhanceStyleId, setEnhanceStyleId] = useState("");
   const [aiPromptWriting, setAiPromptWriting] = useState(false);
   const [enhancingImages, setEnhancingImages] = useState(false);
   const [enhancePreview, setEnhancePreview] = useState<{ before: string; after: string }[] | null>(null);
@@ -167,14 +217,6 @@ const AdminPanel = () => {
   const [amazonStatus, setAmazonStatus] = useState<"idle" | "connected" | "error">("idle");
   const [amazonLoading, setAmazonLoading] = useState(false);
 
-  // Pinterest state
-  const [pinterestCreds, setPinterestCreds] = useState({ access_token: "", board_id: "" });
-  const [pinterestSaving, setPinterestSaving] = useState(false);
-  const [pinterestBoards, setPinterestBoards] = useState<any[]>([]);
-  const [pinterestStatus, setPinterestStatus] = useState<"idle" | "connected" | "error">("idle");
-  const [pinterestLoading, setPinterestLoading] = useState(false);
-  const [pushingAll, setPushingAll] = useState(false);
-  const [pushingProduct, setPushingProduct] = useState<string | null>(null);
   const [generatingVideo, setGeneratingVideo] = useState<string | null>(null);
   const [adVideos, setAdVideos] = useState<Record<string, { url: string; status: string }>>({});
 
@@ -220,7 +262,7 @@ const AdminPanel = () => {
   };
 
   // Linktree state
-  const [linktreeUrl, setLinktreeUrl] = useState("https://linktr.ee/nisiaura.collection");
+  const [linktreeUrl, setLinktreeUrl] = useState("");
   const [linktreeProducts, setLinktreeProducts] = useState<any[]>([]);
   const [linktreeLoading, setLinktreeLoading] = useState(false);
   const [linktreeSyncing, setLinktreeSyncing] = useState(false);
@@ -229,6 +271,7 @@ const AdminPanel = () => {
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [whatsappSaving, setWhatsappSaving] = useState(false);
   const [lastAddedProduct, setLastAddedProduct] = useState<{ id: string; title: string; price: string; originalPrice: string; image: string; slug?: string | null } | null>(null);
+  const [postProductId, setPostProductId] = useState<string | null>(null);
 
   // X Social state
   const [xSocialUrl, setXSocialUrl] = useState("");
@@ -260,7 +303,7 @@ const AdminPanel = () => {
   useEffect(() => {
     if (user) {
       supabase.from("admin_settings").select("key, value")
-        .in("key", ["whatsapp_group_url", "x_social_url", "instagram_url", "facebook_url", "pinterest_url", "header_banner_enabled", "price_refresh_schedule", "price_refresh_last_run", "home_spotlight_product_id"])
+        .in("key", ["whatsapp_group_url", "x_social_url", "instagram_url", "facebook_url", "pinterest_url", "header_banner_enabled", "price_refresh_schedule", "price_refresh_last_run", "home_spotlight_product_id", "linktree_url"])
         .then(({ data }) => {
           data?.forEach((row: any) => {
             if (row.key === "whatsapp_group_url") setWhatsappUrl(row.value || "");
@@ -268,6 +311,7 @@ const AdminPanel = () => {
             if (row.key === "instagram_url") setInstagramUrl(row.value || "");
             if (row.key === "facebook_url") setFacebookUrl(row.value || "");
             if (row.key === "pinterest_url") setPinterestUrl(row.value || "");
+            if (row.key === "linktree_url") setLinktreeUrl(row.value || "");
             if (row.key === "header_banner_enabled") setHeaderBannerEnabled(row.value !== "false");
             if (row.key === "price_refresh_schedule") setPriceSchedule((row.value || "off") as any);
             if (row.key === "price_refresh_last_run") setPriceLastRun(row.value || "");
@@ -281,10 +325,11 @@ const AdminPanel = () => {
     setPriceScheduleSaving(true);
     setPriceSchedule(next);
     try {
-      await supabase.from("admin_settings").upsert(
+      const { error } = await supabase.from("admin_settings").upsert(
         { key: "price_refresh_schedule", value: next },
         { onConflict: "key" }
       );
+      if (error) throw error;
       toast({ title: next === "off" ? "Auto refresh paused" : `Auto refresh set: ${next.replace("_", " ")}` });
     } catch (e: any) {
       toast({ title: "Failed to save", description: e.message, variant: "destructive" });
@@ -356,7 +401,8 @@ const AdminPanel = () => {
         { key: "facebook_url", value: facebookUrl },
         { key: "pinterest_url", value: pinterestUrl },
       ];
-      await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
+      const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
+      if (error) throw error;
       toast({ title: "Social links saved!" });
     } catch (e: any) {
       toast({ title: "Failed to save", description: e.message, variant: "destructive" });
@@ -368,11 +414,13 @@ const AdminPanel = () => {
     setHeaderBannerSaving(true);
     setHeaderBannerEnabled(next);
     try {
-      await supabase
+      const { error } = await supabase
         .from("admin_settings")
         .upsert({ key: "header_banner_enabled", value: next ? "true" : "false" }, { onConflict: "key" });
+      if (error) throw error;
       toast({ title: next ? "Header banner enabled" : "Header banner hidden" });
     } catch (e: any) {
+      setHeaderBannerEnabled(!next);
       toast({ title: "Failed to save", description: e.message, variant: "destructive" });
     }
     setHeaderBannerSaving(false);
@@ -414,34 +462,6 @@ const AdminPanel = () => {
     setAmazonLoading(false);
   };
 
-  const loadPinterestCreds = async () => {
-    setPinterestLoading(true);
-    const { data } = await supabase.functions.invoke("pinterest-push", {
-      body: { action: "get_credentials" },
-    });
-    if (data?.credentials) {
-      const c = data.credentials;
-      setPinterestCreds({
-        access_token: c.pinterest_access_token || "",
-        board_id: c.pinterest_board_id || "",
-      });
-      if (c.pinterest_access_token) {
-        setPinterestStatus("connected");
-        loadPinterestBoards();
-      }
-    }
-    setPinterestLoading(false);
-  };
-
-  const loadPinterestBoards = async () => {
-    const { data } = await supabase.functions.invoke("pinterest-push", {
-      body: { action: "get_boards" },
-    });
-    if (data?.boards) {
-      setPinterestBoards(data.boards);
-    }
-  };
-
   const handleSaveAmazonCreds = async () => {
     setAmazonSaving(true);
     const { data, error } = await supabase.functions.invoke("amazon-search", {
@@ -455,51 +475,6 @@ const AdminPanel = () => {
       setAmazonStatus("error");
     }
     setAmazonSaving(false);
-  };
-
-  const handleSavePinterestCreds = async () => {
-    setPinterestSaving(true);
-    const { data, error } = await supabase.functions.invoke("pinterest-push", {
-      body: { action: "save_credentials", ...pinterestCreds },
-    });
-    if (data?.success) {
-      toast({ title: "✅ Pinterest Connected", description: "Your credentials have been saved." });
-      setPinterestStatus("connected");
-      loadPinterestBoards();
-    } else {
-      toast({ title: "Error", description: error?.message || "Failed to save", variant: "destructive" });
-      setPinterestStatus("error");
-    }
-    setPinterestSaving(false);
-  };
-
-  const handlePushToPin = async (productId: string) => {
-    setPushingProduct(productId);
-    const { data } = await supabase.functions.invoke("pinterest-push", {
-      body: { action: "create_pin", product_id: productId },
-    });
-    if (data?.success) {
-      toast({ title: "📌 Pin Created!", description: "Product pushed to Pinterest." });
-    } else {
-      toast({ title: "Failed", description: data?.message || "Could not create pin", variant: "destructive" });
-    }
-    setPushingProduct(null);
-  };
-
-  const handlePushAll = async () => {
-    setPushingAll(true);
-    const { data } = await supabase.functions.invoke("pinterest-push", {
-      body: { action: "push_all" },
-    });
-    if (data?.success) {
-      toast({
-        title: `📌 Pushed ${data.pushed} products`,
-        description: data.failed > 0 ? `${data.failed} failed` : "All products pushed successfully!",
-      });
-    } else {
-      toast({ title: "Error", description: data?.message || "Failed", variant: "destructive" });
-    }
-    setPushingAll(false);
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
@@ -552,6 +527,7 @@ const AdminPanel = () => {
       full_description: productForm.full_description || null,
       image_url: productForm.image_url || (finalImageUrls?.[0] ?? null),
       image_urls: finalImageUrls,
+      video_urls: productVideos,
       category_id: autoCategoryId || null,
       is_featured: productForm.is_featured,
       tags: productForm.tags ? productForm.tags.split(",").map((t) => t.trim()) : [],
@@ -560,26 +536,23 @@ const AdminPanel = () => {
       brand_id: productBrandId || null,
     };
     let error;
+    let newId: string | null = null;
     if (editingProduct) {
       ({ error } = await supabase.from("products").update(payload).eq("id", editingProduct.id));
     } else {
-      // Route admin-added products into the ShopNyraHomeCo curator shop
-      // so they surface on the curator page instead of floating unassigned.
-      const { data: defaultShop } = await supabase
-        .from("subadmin_profiles")
-        .select("user_id")
-        .eq("shop_slug", "shopnyrahomeco")
-        .maybeSingle();
-      if (defaultShop?.user_id) payload.owner_id = defaultShop.user_id;
-      ({ error } = await supabase.from("products").insert(payload));
+      // Admin-added products go to the shop chosen in the shop picker.
+      if (targetOwnerId) payload.owner_id = targetOwnerId;
+      const res = await supabase.from("products").insert(payload).select("id").single();
+      error = res.error;
+      newId = res.data?.id ?? null;
     }
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Success", description: editingProduct ? "Product updated" : "Product created" });
       if (!editingProduct) {
-        const { data: newProducts } = await supabase.from("products").select("id").eq("title", productForm.title).order("created_at", { ascending: false }).limit(1);
-        if (newProducts?.[0]) {
+        const newProducts = newId ? [{ id: newId }] : [];
+        if (newProducts[0]) {
           setLastAddedProduct({
             id: newProducts[0].id,
             title: productForm.title,
@@ -598,12 +571,14 @@ const AdminPanel = () => {
       setProductCollectionId("");
       setProductBrandId("");
       setDisplayImagesProduct([]);
+      setProductVideos([]);
       setQuickDescSeed("");
       queryClient.invalidateQueries({ queryKey: ["products"] });
     }
   };
 
   const handleDeleteProduct = async (id: string) => {
+    if (!window.confirm("Delete this product? This can't be undone.")) return;
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -929,10 +904,11 @@ const AdminPanel = () => {
             if (selected.length > 0) return selected;
             return amazonLinkForm.image_urls.length > 0 ? amazonLinkForm.image_urls : null;
           })(),
+          video_urls: amazonVideos,
           category_id: amazonLinkForm.category_id || autoDetectCategory(amazonLinkForm.title, amazonLinkForm.short_description) || null,
           is_featured: false,
           ...(amazonBrandId ? { brand_id: amazonBrandId } : {}),
-          ...(mainShopOwnerId ? { owner_id: mainShopOwnerId } : {}),
+          ...(targetOwnerId ? { owner_id: targetOwnerId } : {}),
         }).select().single();
       if (productError) throw productError;
       const { error: listingError } = await supabase.from("platform_listings").insert({
@@ -960,6 +936,7 @@ const AdminPanel = () => {
       setAmazonCollectionId("");
       setAmazonBrandId("");
       setDisplayImagesAmazon([]);
+      setAmazonVideos([]);
       setQuickDescSeedAmazon("");
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["platforms"] });
@@ -979,84 +956,101 @@ const AdminPanel = () => {
     });
     setProductBrandId(p.brand_id || "");
     setDisplayImagesProduct(((p.image_urls || []) as string[]));
+    setProductVideos(((p.video_urls || []) as string[]));
     setShowProductForm(true);
   };
 
-  const tabGroups: { title: string; items: { id: AdminTab; label: string; icon: any }[] }[] = [
-    {
-      title: "Overview",
-      items: [
-        { id: "dashboard" as AdminTab, label: "Dashboard", icon: LayoutDashboard },
-        { id: "analytics" as AdminTab, label: "Click Analytics", icon: BarChart3 },
-        { id: "page-analytics" as AdminTab, label: "Page Analytics", icon: Activity },
-      ],
-    },
-    {
-      title: "Catalog",
-      items: [
-        { id: "products" as AdminTab, label: "Products", icon: Package },
-        { id: "own-products" as AdminTab, label: "Own Products", icon: Package },
-        { id: "categories" as AdminTab, label: "Categories", icon: Tag },
-        { id: "brands" as AdminTab, label: "Brands", icon: Tag },
-        { id: "expired" as AdminTab, label: "Expired Deals", icon: AlertCircle },
-      ],
-    },
-    {
-      title: "Add & Import",
-      items: [
-        { id: "links" as AdminTab, label: "Add Products", icon: Link2 },
-        { id: "ai-assistant" as AdminTab, label: "Product Assistant", icon: Bot },
-        { id: "amazon-account" as AdminTab, label: "Amazon", icon: Store },
-        { id: "amazon-global" as AdminTab, label: "Global Fetch", icon: Globe },
-        { id: "linktree" as AdminTab, label: "Linktree", icon: TreePine },
-      ],
-    },
-    {
-      title: "Marketing",
-      items: [
-        { id: "instagram" as AdminTab, label: "Social Posts", icon: Film },
-        { id: "post-settings" as AdminTab, label: "Post Settings", icon: Megaphone },
-        { id: "zernio" as AdminTab, label: "Zernio", icon: Zap },
-        { id: "whatsapp" as AdminTab, label: "WhatsApp", icon: MessageCircle },
-        { id: "banners" as AdminTab, label: "Banners", icon: ImageIcon },
-        { id: "live" as AdminTab, label: "Live Shows", icon: Radio },
-        { id: "n8n" as AdminTab, label: "n8n Automation", icon: Workflow },
-        { id: "api" as AdminTab, label: "API & Webhooks", icon: Plug },
-      ],
-    },
-    {
-      title: "Sales",
-      items: [
-        { id: "orders" as AdminTab, label: "Orders", icon: ShoppingBag },
-        { id: "delivery" as AdminTab, label: "Delivery", icon: Truck },
-      ],
-    },
-    {
-      title: "Curators",
-      items: [
-        { id: "merchandising" as AdminTab, label: "Merchandising", icon: Sparkles },
-        { id: "subadmins" as AdminTab, label: "Sub-Admins", icon: Users },
-        { id: "sub-access" as AdminTab, label: "Sub-User Access", icon: ShieldCheck },
-        { id: "subshop-analytics" as AdminTab, label: "Sub-Shop Stats", icon: BarChart3 },
-        { id: "curators" as AdminTab, label: "Curator Outreach", icon: Users },
-      ],
-    },
-    {
-      title: "Appearance & System",
-      items: [
-        { id: "card-design" as AdminTab, label: "Card Design", icon: LayoutDashboard },
-        { id: "integrations" as AdminTab, label: "Integrations", icon: Sparkles },
-        { id: "settings" as AdminTab, label: "Settings", icon: Settings },
-      ],
-    },
+  const tabGroups: { title: string; icon: any; items: { id: AdminTab; label: string; icon: any; hint: string }[] }[] = [
+    { title: "Overview", icon: LayoutDashboard, items: [
+      { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, hint: "Today's numbers and what needs attention" },
+      { id: "analytics", label: "Click analytics", icon: BarChart3, hint: "View Deal clicks by product, store and country" },
+      { id: "page-analytics", label: "Page analytics", icon: Activity, hint: "Visitors, pages and traffic sources" },
+      { id: "subshop-analytics", label: "Shop stats", icon: TrendingUp, hint: "Products and clicks per curator shop" },
+    ] },
+    { title: "Catalog", icon: Package, items: [
+      { id: "products", label: "Products", icon: Package, hint: "Edit, hide and promote every product" },
+      { id: "links", label: "Add products", icon: Plus, hint: "Paste a link to add a product" },
+      { id: "ai-assistant", label: "Product assistant", icon: Bot, hint: "Add many products by chatting" },
+      { id: "own-products", label: "Own-store products", icon: ShoppingBag, hint: "Products you sell and ship yourself" },
+      { id: "categories", label: "Categories", icon: Tag, hint: "Product categories" },
+      { id: "brands", label: "Brands", icon: Tag, hint: "Brands and logos" },
+      { id: "expired", label: "Expired deals", icon: AlertCircle, hint: "Hidden deals and price checks" },
+    ] },
+    { title: "Import sources", icon: Globe, items: [
+      { id: "amazon-account", label: "Amazon", icon: Store, hint: "Amazon Associates connection" },
+      { id: "amazon-global", label: "Global Amazon deals", icon: Globe, hint: "Fetch trending deals by country" },
+      { id: "linktree", label: "Linktree", icon: TreePine, hint: "Import products from a Linktree shop" },
+      { id: "print-on-demand", label: "Print on demand", icon: Package, hint: "Printify, Printful and Lulu" },
+    ] },
+    { title: "Storefront", icon: ImageIcon, items: [
+      { id: "banners", label: "Banners", icon: ImageIcon, hint: "Homepage and in-feed banners" },
+      { id: "seasons-moods", label: "Seasons & moods", icon: Sparkles, hint: "Browse-by-season and mood tiles" },
+      { id: "merchandising", label: "Merchandising", icon: Sparkles, hint: "Featured and boosted homepage products" },
+      { id: "growth", label: "Sales & growth", icon: TrendingUp, hint: "Promo codes, flash sales, customers, payouts, activity log" },
+      { id: "card-design", label: "Card design", icon: LayoutDashboard, hint: "How product cards look" },
+      { id: "live", label: "Live shows", icon: Radio, hint: "Official Curator District live shows" },
+    ] },
+    { title: "Marketing", icon: Megaphone, items: [
+      { id: "instagram", label: "Social posts", icon: Film, hint: "Create and publish posts, reels and carousels" },
+      { id: "post-settings", label: "Post settings", icon: Megaphone, hint: "Brand voice, Master Skills and AI chat keys" },
+      { id: "zernio", label: "Social accounts", icon: Zap, hint: "Connected social accounts and publish history" },
+      { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, hint: "Share products to WhatsApp" },
+      { id: "enhance-prompts", label: "Image styles", icon: Wand2, hint: "Image enhancement prompts" },
+    ] },
+    { title: "Emails", icon: Mail, items: [
+      { id: "emails", label: "Emails & alerts", icon: Mail, hint: "Compose emails, templates and alerts" },
+      { id: "email-setup", label: "Email setup", icon: Settings, hint: "Sending status, rules and signature" },
+    ] },
+    { title: "Sales", icon: ShoppingBag, items: [
+      { id: "orders", label: "Orders", icon: ShoppingBag, hint: "Payments, fulfilment and tracking" },
+      { id: "delivery", label: "Delivery", icon: Truck, hint: "Shipping zones and rates" },
+    ] },
+    { title: "Curators & shops", icon: Users, items: [
+      { id: "curators", label: "Curator outreach", icon: Users, hint: "Applications, referrals and follow-ups" },
+      { id: "subadmins", label: "Shops", icon: Store, hint: "Create and manage curator shops" },
+      { id: "sub-access", label: "Shop access", icon: ShieldCheck, hint: "Which pages each shop can use" },
+      { id: "managed-shops", label: "Managed shops", icon: Store, hint: "Your main shop and shops you manage" },
+    ] },
+    { title: "Automations & API", icon: Workflow, items: [
+      { id: "n8n", label: "n8n automation", icon: Workflow, hint: "Run n8n workflows on new products" },
+      { id: "api", label: "API & webhooks", icon: Plug, hint: "API keys and endpoints" },
+      { id: "reel-webhooks", label: "Reel studio", icon: Film, hint: "Send products to the reel studio" },
+      { id: "meta", label: "Meta & AI agents", icon: Plug, hint: "Instagram import and AI agent access" },
+      { id: "integrations", label: "AI & video providers", icon: Sparkles, hint: "Video engines, music and AI keys" },
+    ] },
+    { title: "Settings", icon: Settings, items: [
+      { id: "settings", label: "Settings", icon: Settings, hint: "Social links, price refresh and subscribers" },
+    ] },
   ];
 
   const tabs = tabGroups.flatMap((g) => g.items);
+  const activeMerged = mergedFor(activeTab);
+  const menuTabId = activeMerged ? activeMerged.sections[0].id : activeTab;
+  // Sidebar shows one entry per combined page, labelled with the combined name.
+  const menuGroups = tabGroups.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => !HIDDEN_IN_MENU.has(i.id)).map((i) => {
+      const m = mergedFor(i.id);
+      return m ? { ...i, label: m.label, hint: `${m.hint} ${m.sections.map((x) => x.label).join(" ")}` } : i;
+    }),
+  }));
+  const activeGroup = tabGroups.find((g) => g.items.some((i) => i.id === menuTabId));
+  const activeItem = tabs.find((i) => i.id === activeTab);
+  const goTo = (tab: AdminTab) => {
+    if (!tabs.some((t) => t.id === tab)) return;
+    setActiveTab(tab);
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); if (tab === "dashboard") next.delete("tab"); else next.set("tab", tab); return next; }, { replace: false });
+    setMobileMenuOpen(false);
+    const menuId = mergedFor(tab)?.sections[0].id ?? tab;
+    const g = tabGroups.find((x) => x.items.some((i) => i.id === menuId));
+    if (g) setOpenGroups((cur) => (cur.includes(g.title) ? cur : [...cur, g.title]));
+    window.scrollTo({ top: 0 });
+  };
 
 
   const StatusBadge = ({ status }: { status: string }) => (
     <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ${
-      status === "connected" ? "bg-green-500/15 text-green-400" :
+ status === "connected" ? "bg-deal-green/15 text-deal-green" :
       status === "error" ? "bg-destructive/15 text-destructive" :
       "bg-secondary text-muted-foreground"
     }`}>
@@ -1068,435 +1062,88 @@ const AdminPanel = () => {
 
   return (
     <div className="admin-interface min-h-screen bg-background overflow-x-hidden">
-      <header className="bg-card border-b border-border px-3 md:px-4 py-2.5 md:py-3.5 flex items-center justify-between gap-2 sticky top-0 z-40">
+      <header className="admin-header bg-card border-b border-border">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-xl gradient-hero flex items-center justify-center shrink-0">
-            <ShoppingBag className="h-4 w-4 text-primary-foreground" />
-          </div>
+          <Button variant="ghost" size="icon" className="admin-menu-btn" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? <X /> : <Menu />}</Button>
+          <img src={logoIcon} alt="" className="h-8 w-10 object-contain shrink-0" />
           <span className="admin-brand-name text-foreground truncate">Curator<span className="text-primary"> District</span> <span className="admin-brand-role text-muted-foreground">Admin</span></span>
         </div>
-        <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
           <span className="text-xs text-muted-foreground hidden lg:inline">{user.email}</span>
-          <a
-            href="/shop/shopnyrahomeco/edit"
-            className="inline-flex items-center gap-1.5 text-[11px] md:text-xs font-semibold px-2.5 md:px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition"
-          >
-            <Store className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Edit Shop</span>
-          </a>
-          <button onClick={async () => { await signOut(); window.location.href = "/admin/login"; }} className="text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-secondary transition-colors">
+          <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex"><a href="/">View site</a></Button>
+          {mainShop ? (
+            <Button asChild size="sm"><a href={`/shop/${mainShop.shop_slug}/edit`}><Store className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Edit shop</span></a></Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => goTo("managed-shops")}><Store className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Choose main shop</span></Button>
+          )}
+          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={async () => { await signOut(); window.location.href = "/admin/login"; }} className="text-muted-foreground">
             <LogOut className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
-
       </header>
 
-      {/* Mobile tab bar — horizontal scrolling pills */}
-      <div className="md:hidden sticky top-[49px] z-30 bg-card/95 backdrop-blur border-b border-border">
-        <div className="flex gap-1.5 overflow-x-auto px-3 py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {tabs.map((tab) => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-sm font-medium whitespace-nowrap border transition-colors ${
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-secondary text-muted-foreground border-border"
-              }`}>
-               <tab.icon className="h-5 w-5" strokeWidth={1.8} /> {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex">
-        <nav className="w-60 shrink-0 bg-card border-r border-border min-h-[calc(100vh-57px)] p-3 hidden md:block overflow-y-auto">
-          {tabGroups.map((group) => (
-            <div key={group.title} className="mb-4">
-               <p className="admin-sidebar-label px-3 mb-1.5 text-muted-foreground/70">{group.title}</p>
-              <div className="space-y-0.5">
-                {group.items.map((tab) => (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className={`admin-nav-item w-full flex items-center gap-2.5 px-3.5 py-2 rounded-[10px] transition-colors ${
-                      activeTab === tab.id ? "admin-nav-item--active bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                    }`}>
-                    <tab.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} /> {tab.label}
-                  </button>
-                ))}
+      <div className="admin-layout">
+        {mobileMenuOpen && <button type="button" aria-label="Close menu" className="admin-backdrop" onClick={() => setMobileMenuOpen(false)} />}
+        <nav aria-label="Admin sections" className={`admin-sidebar ${mobileMenuOpen ? "admin-sidebar--open" : ""}`}>
+          <div className="admin-section-search">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input aria-label="Find a section" placeholder="Find a page…" value={sectionQuery} onChange={(event) => setSectionQuery(event.target.value)} />
+            {sectionQuery && <button type="button" aria-label="Clear search" onClick={() => setSectionQuery("")}><X className="h-3.5 w-3.5 text-muted-foreground" /></button>}
+          </div>
+          {menuGroups.map((group) => {
+            const q = sectionQuery.toLowerCase();
+            const filtered = group.items.filter((item) => `${group.title} ${item.label} ${item.hint}`.toLowerCase().includes(q));
+            if (!filtered.length) return null;
+            const expanded = Boolean(sectionQuery) || openGroups.includes(group.title) || group === activeGroup;
+            const GroupIcon = group.icon;
+            return (
+              <div key={group.title} className="admin-nav-group">
+                <Button variant="ghost" className="admin-group-toggle" aria-expanded={expanded} onClick={() => setOpenGroups((current) => current.includes(group.title) ? current.filter((title) => title !== group.title) : [...current, group.title])}>
+                  <GroupIcon className="text-muted-foreground" strokeWidth={1.6} />
+                  <span>{group.title}</span><span className="admin-group-count">{group.items.length}</span>
+                  <ChevronDown className={expanded ? "" : "-rotate-90"} />
+                </Button>
+                {expanded && <div className="admin-group-items">
+                  {filtered.map((tab) => { const Icon = tab.icon; return (
+                    <Button variant="ghost" key={tab.id} aria-current={menuTabId === tab.id ? "page" : undefined} className={`admin-nav-item ${menuTabId === tab.id ? "admin-nav-item--active" : ""}`} onClick={() => goTo(tab.id)}>
+                      <Icon className="admin-nav-icon" strokeWidth={1.6} /><span>{tab.label}</span>
+                    </Button>
+                  ); })}
+                </div>}
               </div>
-            </div>
-          ))}
+            );
+          })}
+          {sectionQuery && !menuGroups.some((g) => g.items.some((item) => `${g.title} ${item.label} ${item.hint}`.toLowerCase().includes(sectionQuery.toLowerCase()))) && <p className="text-sm text-muted-foreground px-2">No matching pages.</p>}
         </nav>
 
-        <main className="flex-1 min-w-0 p-3 md:p-6 pb-16 md:pb-6">
-
-          {/* Dashboard */}
-          {activeTab === "dashboard" && (() => {
-            const now = Date.now();
-            const day = 86400000;
-            let from: number | null = null;
-            let to: number | null = null;
-            if (dashRange === "today") from = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-            else if (dashRange === "3d") from = now - 3 * day;
-            else if (dashRange === "7d") from = now - 7 * day;
-            else if (dashRange === "30d") from = now - 30 * day;
-            else if (dashRange === "custom") {
-              if (dashFrom) from = new Date(dashFrom).getTime();
-              if (dashTo) to = new Date(dashTo).getTime() + day - 1;
-            }
-            const inRange = (iso?: string) => {
-              if (!iso || (from === null && to === null)) return from === null && to === null;
-              const t = new Date(iso).getTime();
-              if (from !== null && t < from) return false;
-              if (to !== null && t > to) return false;
-              return true;
-            };
-            const filteredClicks = (clicks || []).filter((c: any) => inRange(c.clicked_at));
-            const rangeLabel = dashRange === "all" ? "All time"
-              : dashRange === "today" ? "Today"
-              : dashRange === "3d" ? "Last 3 days"
-              : dashRange === "7d" ? "Last 7 days"
-              : dashRange === "30d" ? "Last 30 days"
-              : `${dashFrom || "…"} → ${dashTo || "…"}`;
-            const presets: { id: typeof dashRange; label: string }[] = [
-              { id: "today", label: "Today" },
-              { id: "3d", label: "3 days" },
-              { id: "7d", label: "7 days" },
-              { id: "30d", label: "30 days" },
-              { id: "all", label: "All time" },
-              { id: "custom", label: "Custom" },
-            ];
-            return (
-            <div>
-              <div className="flex flex-wrap items-center gap-3 mb-5">
-                <h2 className="text-2xl font-bold text-foreground">Dashboard</h2>
-                <span className="text-xs text-muted-foreground bg-secondary border border-border px-2.5 py-1 rounded-full">{rangeLabel}</span>
-              </div>
-
-              {/* Date range filter */}
-              <div className="bg-card rounded-2xl border border-border p-3 mb-5 shadow-card">
-                <div className="flex flex-wrap gap-1.5">
-                  {presets.map((p) => (
-                    <button key={p.id} onClick={() => setDashRange(p.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${dashRange === p.id ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                {dashRange === "custom" && (
-                  <div className="grid grid-cols-2 gap-2 mt-3">
-                    <div>
-                      <label className="text-[10px] font-medium text-muted-foreground mb-1 block">From</label>
-                      <input type="date" value={dashFrom} onChange={(e) => setDashFrom(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30" />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-medium text-muted-foreground mb-1 block">To</label>
-                      <input type="date" value={dashTo} onChange={(e) => setDashTo(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30" />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                {[
-                  { label: "Products", value: products?.length || 0, color: "text-primary" },
-                  { label: "Categories", value: categories?.length || 0, color: "text-accent" },
-                  { label: "Platforms", value: platforms?.length || 0, color: "text-foreground" },
-                  { label: `Clicks (${rangeLabel})`, value: filteredClicks.length, color: "text-primary" },
-                ].map((stat) => (
-                  <div key={stat.label} className="bg-card rounded-2xl border border-border p-5 shadow-card">
-                    <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-                    <p className={`text-3xl font-bold mt-1 ${stat.color}`}>{stat.value}</p>
-                  </div>
-                ))}
-              </div>
-              <h3 className="text-lg font-bold text-foreground mb-4">Recent Clicks</h3>
-              {filteredClicks.length > 0 ? (
-                <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-card">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-secondary">
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Product</th>
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Platform</th>
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Time</th>
-                    </tr></thead>
-                    <tbody>
-                      {filteredClicks.slice(0, 50).map((c: any) => (
-                        <tr key={c.id} className="border-t border-border hover:bg-secondary/30 transition-colors">
-                          <td className="px-4 py-3 text-muted-foreground">{c.platform_listings?.products?.title || "Unknown"}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{c.platform_listings?.platforms?.name || "Unknown"}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{new Date(c.clicked_at).toLocaleString()}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : <p className="text-sm text-muted-foreground">No clicks in this date range.</p>}
+        <main className="admin-main flex-1 min-w-0">
+          <div className="admin-context">
+            <p className="admin-breadcrumb text-muted-foreground">{activeGroup?.title} <span aria-hidden="true">/</span> {activeMerged && <>{activeMerged.label} <span aria-hidden="true">/</span> </>}<span className="text-foreground">{activeMerged?.sections.find((x) => x.id === activeTab)?.label ?? activeItem?.label}</span></p>
+          </div>
+          {activeMerged && (
+            <div className="mb-5">
+              <SubTabs value={activeTab} onChange={(t) => goTo(t)} tabs={activeMerged.sections} />
             </div>
-            );
-          })()}
-
-
-          {/* Analytics */}
-          {activeTab === "analytics" && (
-            <div>
-              <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4 md:mb-6 flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 md:h-6 md:w-6 text-primary" /> Analytics & Insights
-              </h2>
-
-              {/* Summary Cards */}
-              {(() => {
-                const totalClicks = clicks?.length || 0;
-                const today = new Date().toDateString();
-                const todayClicks = clicks?.filter((c: any) => new Date(c.clicked_at).toDateString() === today).length || 0;
-                const last7 = new Date(Date.now() - 7 * 86400000);
-                const weekClicks = clicks?.filter((c: any) => new Date(c.clicked_at) >= last7).length || 0;
-                const estimatedRevenue = clicks?.reduce((sum: number, c: any) => {
-                  const price = c.platform_listings?.price || 0;
-                  return sum + (Number(price) * 0.04);
-                }, 0) || 0;
-
-                return (
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 mb-6 md:mb-8">
-                    <div className="bg-card rounded-xl md:rounded-2xl border border-border p-3.5 md:p-5 shadow-card">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <MousePointer className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary" />
-                        <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Total Clicks</p>
-                      </div>
-                      <p className="text-2xl md:text-3xl font-bold text-foreground">{totalClicks}</p>
-                    </div>
-                    <div className="bg-card rounded-xl md:rounded-2xl border border-border p-3.5 md:p-5 shadow-card">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <TrendingUp className="h-3.5 w-3.5 md:h-4 md:w-4 text-deal-green" />
-                        <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Today</p>
-                      </div>
-                      <p className="text-2xl md:text-3xl font-bold text-deal-green">{todayClicks}</p>
-                    </div>
-                    <div className="bg-card rounded-xl md:rounded-2xl border border-border p-3.5 md:p-5 shadow-card">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <BarChart3 className="h-3.5 w-3.5 md:h-4 md:w-4 text-accent" />
-                        <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Last 7 Days</p>
-                      </div>
-                      <p className="text-2xl md:text-3xl font-bold text-accent">{weekClicks}</p>
-                    </div>
-                    <div className="bg-card rounded-xl md:rounded-2xl border border-border p-3.5 md:p-5 shadow-card">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-xs md:text-sm">💰</span>
-                        <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Est. Revenue</p>
-                      </div>
-                      <p className="text-2xl md:text-3xl font-bold text-primary">${estimatedRevenue.toFixed(2)}</p>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
-                {/* Category-wise clicks */}
-                <div className="bg-card rounded-xl md:rounded-2xl border border-border shadow-card overflow-hidden">
-                  <div className="px-4 md:px-5 py-3 md:py-4 border-b border-border">
-                    <h3 className="text-xs md:text-sm font-bold text-foreground flex items-center gap-2">
-                      <Tag className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary" /> Clicks by Category
-                    </h3>
-                  </div>
-                  <div className="p-4 md:p-5">
-                    {(() => {
-                      const catMap: Record<string, number> = {};
-                      clicks?.forEach((c: any) => {
-                        const cat = c.category_name || c.platform_listings?.products?.categories?.name || "Uncategorized";
-                        catMap[cat] = (catMap[cat] || 0) + 1;
-                      });
-                      const sorted = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-                      const max = sorted[0]?.[1] || 1;
-                      if (sorted.length === 0) return <p className="text-sm text-muted-foreground">No data yet</p>;
-                      return (
-                        <div className="space-y-2.5 md:space-y-3">
-                          {sorted.slice(0, 8).map(([cat, count]) => (
-                            <div key={cat}>
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="text-[11px] md:text-xs font-medium text-foreground truncate mr-2">{cat}</span>
-                                <span className="text-[11px] md:text-xs font-bold text-muted-foreground shrink-0">{count}</span>
-                              </div>
-                              <div className="h-1.5 md:h-2 bg-secondary rounded-full overflow-hidden">
-                                <div className="h-full gradient-hero rounded-full transition-all" style={{ width: `${(count / max) * 100}%` }} />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Region-wise clicks */}
-                <div className="bg-card rounded-xl md:rounded-2xl border border-border shadow-card overflow-hidden">
-                  <div className="px-4 md:px-5 py-3 md:py-4 border-b border-border">
-                    <h3 className="text-xs md:text-sm font-bold text-foreground flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 md:h-4 md:w-4 text-accent" /> Clicks by Region
-                    </h3>
-                  </div>
-                  <div className="p-4 md:p-5">
-                    {(() => {
-                      const tzToRegion: Record<string, string> = {
-                        "Asia/Kolkata": "🇮🇳 India", "Asia/Calcutta": "🇮🇳 India", "Asia/Mumbai": "🇮🇳 India",
-                        "America/New_York": "🇺🇸 US East", "America/Chicago": "🇺🇸 US Central", "America/Denver": "🇺🇸 US Mountain", "America/Los_Angeles": "🇺🇸 US West",
-                        "Europe/London": "🇬🇧 UK", "Europe/Berlin": "🇩🇪 Germany", "Europe/Paris": "🇫🇷 France",
-                        "Asia/Tokyo": "🇯🇵 Japan", "Asia/Shanghai": "🇨🇳 China", "Asia/Dubai": "🇦🇪 UAE",
-                        "Australia/Sydney": "🇦🇺 Australia", "America/Toronto": "🇨🇦 Canada", "America/Sao_Paulo": "🇧🇷 Brazil",
-                      };
-                      const ccToRegion: Record<string, string> = {
-                        "IN": "🇮🇳 India", "US": "🇺🇸 United States", "GB": "🇬🇧 UK", "DE": "🇩🇪 Germany",
-                        "FR": "🇫🇷 France", "JP": "🇯🇵 Japan", "CN": "🇨🇳 China", "AE": "🇦🇪 UAE",
-                        "AU": "🇦🇺 Australia", "CA": "🇨🇦 Canada", "BR": "🇧🇷 Brazil",
-                      };
-                      const regionMap: Record<string, number> = {};
-                      clicks?.forEach((c: any) => {
-                        let label = "🌍 Other";
-                        if (c.country_code && ccToRegion[c.country_code]) {
-                          label = ccToRegion[c.country_code];
-                        } else if (c.region && tzToRegion[c.region]) {
-                          label = tzToRegion[c.region];
-                        } else if (c.region) {
-                          const parts = c.region.split("/");
-                          label = "🌍 " + (parts[1] || parts[0] || "Other").replace(/_/g, " ");
-                        }
-                        regionMap[label] = (regionMap[label] || 0) + 1;
-                      });
-                      const sorted = Object.entries(regionMap).sort((a, b) => b[1] - a[1]);
-                      const max = sorted[0]?.[1] || 1;
-                      if (sorted.length === 0) return <p className="text-sm text-muted-foreground">No data yet</p>;
-                      return (
-                        <div className="space-y-2.5 md:space-y-3">
-                          {sorted.slice(0, 8).map(([region, count]) => (
-                            <div key={region}>
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="text-[11px] md:text-xs font-medium text-foreground truncate mr-2">{region}</span>
-                                <span className="text-[11px] md:text-xs font-bold text-muted-foreground shrink-0">{count}</span>
-                              </div>
-                              <div className="h-1.5 md:h-2 bg-secondary rounded-full overflow-hidden">
-                                <div className="h-full gradient-warm rounded-full transition-all" style={{ width: `${(count / max) * 100}%` }} />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              {/* Daily Click Trend */}
-              <div className="bg-card rounded-xl md:rounded-2xl border border-border shadow-card overflow-hidden mb-4 md:mb-6">
-                <div className="px-4 md:px-5 py-3 md:py-4 border-b border-border">
-                  <h3 className="text-xs md:text-sm font-bold text-foreground flex items-center gap-2">
-                    <TrendingUp className="h-3.5 w-3.5 md:h-4 md:w-4 text-deal-green" /> Click Trend (Last 14 Days)
-                  </h3>
-                </div>
-                <div className="p-4 md:p-5 overflow-x-auto">
-                  {(() => {
-                    const dayMap: Record<string, number> = {};
-                    for (let i = 13; i >= 0; i--) {
-                      const d = new Date(Date.now() - i * 86400000);
-                      const key = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                      dayMap[key] = 0;
-                    }
-                    clicks?.forEach((c: any) => {
-                      const d = new Date(c.clicked_at);
-                      const key = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                      if (key in dayMap) dayMap[key]++;
-                    });
-                    const entries = Object.entries(dayMap);
-                    const max = Math.max(...Object.values(dayMap), 1);
-                    return (
-                      <div className="flex items-end gap-1 md:gap-1.5 h-28 md:h-40 min-w-[320px]">
-                        {entries.map(([day, count]) => (
-                          <div key={day} className="flex-1 flex flex-col items-center gap-1">
-                            <span className="text-[7px] md:text-[9px] text-muted-foreground font-medium">{count > 0 ? count : ""}</span>
-                            <div className="w-full gradient-hero rounded-t-sm md:rounded-t-md transition-all" style={{ height: `${(count / max) * 100}%`, minHeight: count > 0 ? 4 : 1 }} />
-                            <span className="text-[6px] md:text-[8px] text-muted-foreground -rotate-45 origin-top-left whitespace-nowrap">{day}</span>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* Top Products by Clicks - mobile card layout */}
-              <div className="bg-card rounded-xl md:rounded-2xl border border-border shadow-card overflow-hidden">
-                <div className="px-4 md:px-5 py-3 md:py-4 border-b border-border">
-                  <h3 className="text-xs md:text-sm font-bold text-foreground flex items-center gap-2">
-                    <Package className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary" /> Top Products by Clicks
-                  </h3>
-                </div>
-                {/* Desktop table */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-secondary">
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">#</th>
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Product</th>
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Clicks</th>
-                      <th className="text-left px-4 py-3 font-semibold text-foreground text-xs">Est. Revenue</th>
-                    </tr></thead>
-                    <tbody>
-                      {(() => {
-                        const prodMap: Record<string, { title: string; clicks: number; revenue: number }> = {};
-                        clicks?.forEach((c: any) => {
-                          const title = c.platform_listings?.products?.title || "Unknown";
-                          const price = Number(c.platform_listings?.price || 0);
-                          if (!prodMap[title]) prodMap[title] = { title, clicks: 0, revenue: 0 };
-                          prodMap[title].clicks++;
-                          prodMap[title].revenue += price * 0.04;
-                        });
-                        return Object.values(prodMap)
-                          .sort((a, b) => b.clicks - a.clicks)
-                          .slice(0, 10)
-                          .map((p, i) => (
-                            <tr key={p.title} className="border-t border-border hover:bg-secondary/30 transition-colors">
-                              <td className="px-4 py-3 text-muted-foreground font-bold">{i + 1}</td>
-                              <td className="px-4 py-3 text-foreground font-medium">{p.title}</td>
-                              <td className="px-4 py-3 text-primary font-bold">{p.clicks}</td>
-                              <td className="px-4 py-3 text-deal-green font-bold">${p.revenue.toFixed(2)}</td>
-                            </tr>
-                          ));
-                      })()}
-                    </tbody>
-                  </table>
-                </div>
-                {/* Mobile card list */}
-                <div className="md:hidden divide-y divide-border">
-                  {(() => {
-                    const prodMap: Record<string, { title: string; clicks: number; revenue: number }> = {};
-                    clicks?.forEach((c: any) => {
-                      const title = c.platform_listings?.products?.title || "Unknown";
-                      const price = Number(c.platform_listings?.price || 0);
-                      if (!prodMap[title]) prodMap[title] = { title, clicks: 0, revenue: 0 };
-                      prodMap[title].clicks++;
-                      prodMap[title].revenue += price * 0.04;
-                    });
-                    return Object.values(prodMap)
-                      .sort((a, b) => b.clicks - a.clicks)
-                      .slice(0, 10)
-                      .map((p, i) => (
-                        <div key={p.title} className="px-4 py-3 flex items-center gap-3">
-                          <span className="text-xs font-bold text-muted-foreground w-5 shrink-0">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-foreground truncate">{p.title}</p>
-                            <div className="flex gap-3 mt-0.5">
-                              <span className="text-[10px] text-primary font-bold">{p.clicks} clicks</span>
-                              <span className="text-[10px] text-deal-green font-bold">${p.revenue.toFixed(2)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ));
-                  })()}
-                </div>
-              </div>
+          )}
+          {TITLED_BY_SHELL.includes(activeTab) && activeItem && (
+            <div className="admin-page-heading mb-4">
+              <div className="min-w-0"><h2 className="text-foreground">{activeItem.label}</h2><p className="text-muted-foreground">{activeItem.hint}</p></div>
             </div>
           )}
 
+          {showShopPicker && (
+            <AdminShopPicker shops={pickerShops} value={targetOwnerId || ""} onChange={setPickedShopId} onManage={() => goTo("managed-shops")} />
+          )}
+
+          {activeTab === "dashboard" && <DashboardTab userEmail={user.email} onNavigate={(t) => goTo(t as AdminTab)} />}
+          {activeTab === "analytics" && <ClickAnalyticsTab />}
+          {activeTab === "emails" && <EmailsTab onNavigate={(t) => goTo(t as AdminTab)} />}
+          {activeTab === "email-setup" && <EmailSetupTab onNavigate={(t) => goTo(t as AdminTab)} />}
 
           {activeTab === "amazon-account" && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h2 className="text-2xl font-bold text-foreground">Amazon Associates</h2>
+                <h2 className="text-2xl font-bold text-foreground">Amazon</h2>
                 <StatusBadge status={amazonStatus} />
               </div>
               <p className="text-sm text-muted-foreground mb-6">Connect your Amazon Associates account to manage affiliate products.</p>
@@ -1559,7 +1206,7 @@ const AdminPanel = () => {
                   {amazonStatus === "connected" && (
                     <div className="bg-card rounded-2xl border border-border p-6 shadow-card">
                       <h3 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-                        <CheckCircle className="h-4 w-4 text-green-400" /> Connection Status
+                        <CheckCircle className="h-4 w-4 text-deal-green" /> Connection Status
                       </h3>
                       <div className="space-y-2.5">
                         <div className="flex justify-between items-center text-sm">
@@ -1577,7 +1224,7 @@ const AdminPanel = () => {
                       </div>
                       <div className="mt-4 p-3 bg-primary/10 rounded-xl">
                         <p className="text-xs text-primary">
-                          ✅ Account connected. Go to <button onClick={() => setActiveTab("links")} className="underline font-semibold">Add Products</button> to add Amazon affiliate products.
+                          ✅ Account connected. Go to <button onClick={() => goTo("links")} className="underline font-semibold">Add products</button> to add Amazon affiliate products.
                         </p>
                       </div>
                     </div>
@@ -1602,16 +1249,17 @@ const AdminPanel = () => {
           {activeTab === "amazon-global" && <GlobalAmazonTab />}
 
           {activeTab === "banners" && <BannersTab />}
+          {activeTab === "seasons-moods" && <DiscoveryTilesTab />}
           {activeTab === "live" && user && <LiveShowsTab ownerId={user.id} platform />}
           {activeTab === "brands" && <BrandsTab />}
 
           {/* Amazon Links / Add Products */}
           {activeTab === "links" && (
             <div>
-              <h2 className="text-2xl font-bold text-foreground mb-2">Add Amazon Products</h2>
+              <h2 className="text-2xl font-bold text-foreground mb-2">Add products</h2>
               <p className="text-sm text-muted-foreground mb-6">Add products with your Amazon affiliate links.</p>
 
-              <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-6 max-w-2xl flex items-center justify-between gap-4">
+              <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 mb-6 max-w-2xl flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-bold text-foreground mb-1">🧩 Chrome Extension</h3>
                   <p className="text-xs text-muted-foreground">Import products directly from Amazon (or any URL) with 1 click. Bulk import supported.</p>
@@ -1657,7 +1305,7 @@ const AdminPanel = () => {
                     <label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
                       Product Title <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded">Editable</span>
                       <button type="button" onClick={() => handleAiRewrite("title")} disabled={aiRewriting !== null || !amazonLinkForm.title}
-                        className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50 transition">
+                        className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 transition">
                         {aiRewriting === "title" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
                         Rewrite
                       </button>
@@ -1700,8 +1348,8 @@ const AdminPanel = () => {
                     </div>
                     {amazonLinkForm.image_urls.length > 0 && (
                       <>
-                        <p className="text-[10px] text-muted-foreground">Click to set primary · ✓ tick = show on customer card · ✨ shift-click = Enhance</p>
-                        <div className="flex gap-2 overflow-x-auto pb-2">
+                        <p className="text-[10px] text-muted-foreground">Tap to set primary · ✓ = show on customer card · ✨ = select for Enhance</p>
+                        <div className="flex gap-3 overflow-x-auto pt-2 pl-2 pr-2 pb-2">
                           {amazonLinkForm.image_urls.map((imgUrl, idx) => {
                             const isSelected = selectedEnhanceImages.includes(imgUrl);
                             const isDisplayed = displayImagesAmazon.includes(imgUrl);
@@ -1725,14 +1373,14 @@ const AdminPanel = () => {
                                 </button>
                                 <button type="button" onClick={() => toggleDisplayImage(imgUrl, "amazon")}
                                   className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow-md transition ${
-                                    isDisplayed ? "bg-green-500 text-white" : "bg-background border border-border text-muted-foreground hover:bg-green-500/10"
+ isDisplayed ? "bg-deal-green text-primary-foreground" : "bg-background border border-border text-muted-foreground hover:bg-deal-green/10"
                                   }`}
                                   title={isDisplayed ? "Shown on product card" : "Hidden from product card"}>
                                   {isDisplayed ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
                                 </button>
                                 <button type="button" onClick={() => toggleEnhanceImage(imgUrl)}
                                   className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow-md transition ${
-                                    isSelected ? "bg-purple-500 text-white" : "bg-background border border-border text-muted-foreground hover:bg-purple-500/10"
+ isSelected ? "bg-primary text-primary-foreground" : "bg-background border border-border text-muted-foreground hover:bg-primary/10"
                                   }`}
                                   title={isSelected ? "Selected for Enhance" : "Select for Enhance"}>
                                   {isSelected ? <Check className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
@@ -1751,11 +1399,26 @@ const AdminPanel = () => {
                         {amazonLinkForm.image_urls.map((imgUrl, idx) => (<div key={idx}></div>))}
                       </div>
 
+                      {selectedEnhanceImages.length === 0 && (
+                        <button type="button" onClick={() => setSelectedEnhanceImages(amazonLinkForm.image_url ? [amazonLinkForm.image_url] : [amazonLinkForm.image_urls[0]])}
+                          className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-primary/40 bg-primary/5 text-xs font-bold text-foreground">
+                          <Sparkles className="h-3.5 w-3.5 text-primary" /> Enhance image with AI
+                        </button>
+                      )}
                       {selectedEnhanceImages.length > 0 && (
-                        <div className="mt-3 p-3 rounded-xl border border-purple-500/30 bg-purple-500/5 space-y-2">
+                        <div className="mt-3 p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-semibold text-foreground">Enhancement style</label>
+                            <select value={enhanceStyleId}
+                              onChange={(e) => { setEnhanceStyleId(e.target.value); const st = enhanceStyles.find((x) => x.id === e.target.value); if (st) setEnhancePrompt(st.prompt); }}
+                              className="w-full px-3 py-2.5 rounded-lg bg-background border border-border text-sm text-foreground">
+                              <option value="">Choose a style…</option>
+                              {enhanceStyles.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+                            </select>
+                          </div>
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                              <Sparkles className="h-3.5 w-3.5 text-purple-500" />
+                              <Sparkles className="h-3.5 w-3.5 text-primary" />
                               {selectedEnhanceImages.length} image{selectedEnhanceImages.length > 1 ? "s" : ""} selected
                             </span>
                             <button type="button" onClick={() => setSelectedEnhanceImages([])} className="text-[10px] text-muted-foreground hover:text-foreground">Clear</button>
@@ -1770,13 +1433,13 @@ const AdminPanel = () => {
                                 value={enhanceInstruction}
                                 onChange={(e) => setEnhanceInstruction(e.target.value)}
                                 placeholder="e.g. lifestyle scene with warm lighting"
-                                className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-purple-500/30"
+                                className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                               />
                               <button
                                 type="button"
                                 onClick={handleAiWriteImagePrompt}
                                 disabled={aiPromptWriting}
-                                className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white hover:opacity-90 disabled:opacity-50"
+                                className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
                                 title="Write an image prompt with the service"
                               >
                                 {aiPromptWriting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
@@ -1789,15 +1452,15 @@ const AdminPanel = () => {
                             onChange={(e) => setEnhancePrompt(e.target.value)}
                             rows={3}
                             placeholder="Final prompt sent to the image service. Edit freely or click Write to create from your instruction."
-                            className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-purple-500/30"
+                            className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                           />
                           <div className="grid grid-cols-2 gap-2">
                             <button type="button" onClick={() => handleEnhanceSelected("auto")} disabled={enhancingImages}
-                              className="bg-gradient-to-r from-amber-500 to-orange-500 text-white py-2 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1.5">
+                              className="bg-primary text-primary-foreground py-2 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1.5">
                               {enhancingImages ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Auto Enhance
                             </button>
                             <button type="button" onClick={() => handleEnhanceSelected("manual")} disabled={enhancingImages || !enhancePrompt.trim()}
-                              className="bg-gradient-to-r from-purple-500 to-pink-500 text-white py-2 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1.5">
+                              className="bg-primary text-primary-foreground py-2 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1.5">
                               {enhancingImages ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Use This Prompt
                             </button>
                           </div>
@@ -1813,6 +1476,7 @@ const AdminPanel = () => {
                       <span className="text-xs text-muted-foreground truncate flex-1">{amazonLinkForm.image_url}</span>
                     </div>
                   )}
+                  <ProductVideoUploader videos={amazonVideos} onChange={setAmazonVideos} />
                   <InputField label="Primary Image URL" placeholder="https://m.media-amazon.com/images/..." value={amazonLinkForm.image_url}
                     onChange={(e: any) => setAmazonLinkForm({ ...amazonLinkForm, image_url: e.target.value })} />
                   <div className="grid grid-cols-2 gap-3">
@@ -1832,13 +1496,13 @@ const AdminPanel = () => {
                   </div>
                   <BrandSelect value={amazonBrandId} onChange={setAmazonBrandId} />
                   <CollectionSelect
-                    ownerId={mainShopOwnerId}
+                    ownerId={targetOwnerId}
                     value={amazonCollectionId}
                     onChange={setAmazonCollectionId}
                   />
-                  <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3">
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
                     <label className="text-[11px] font-bold text-foreground mb-1.5 flex items-center gap-1.5">
-                       <Sparkles className="h-3 w-3 text-purple-500" /> Quick description
+                       <Sparkles className="h-3 w-3 text-primary" /> Quick description
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -1846,10 +1510,10 @@ const AdminPanel = () => {
                         value={quickDescSeedAmazon}
                         onChange={(e) => setQuickDescSeedAmazon(e.target.value)}
                         placeholder="e.g. fast charging, 65W, USB-C"
-                        className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-purple-500/30"
+                        className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                       />
                       <button type="button" onClick={() => handleQuickDescription("amazon")} disabled={quickDescBusy === "amazon"}
-                        className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50">
+                        className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50">
                         {quickDescBusy === "amazon" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
                         Generate
                       </button>
@@ -1860,7 +1524,7 @@ const AdminPanel = () => {
                     <label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
                       Short Description <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded">Editable</span>
                       <button type="button" onClick={() => handleAiRewrite("description")} disabled={aiRewriting !== null}
-                        className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50 transition">
+                        className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 transition">
                         {aiRewriting === "description" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
                         Rewrite
                       </button>
@@ -1880,25 +1544,30 @@ const AdminPanel = () => {
                   </button>
                 </div>
               </div>
-              <h3 className="text-sm font-bold text-foreground mb-3">Added Products</h3>
-              <div className="space-y-2">
-                {products?.filter((p: any) => p.platform_listings?.some((l: any) => l.platforms?.name?.toLowerCase().includes("amazon"))).map((p: any) => (
-                  <div key={p.id} className="flex items-center gap-4 rounded-lg border border-[#E5E5E5] bg-white p-4 transition-colors hover:border-accent/60">
-                    <img src={p.image_url || "/placeholder.svg"} alt={p.title} className="h-14 w-14 shrink-0 rounded-lg border border-[#E5E5E5] bg-[#F7F7F5] object-cover" />
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-foreground text-sm truncate">{p.title}</h4>
-                      <p className="text-xs text-muted-foreground">{p.platform_listings?.length || 0} listing(s)</p>
+              {(() => {
+                const amazon = (products || []).filter((p: any) => p.platform_listings?.some((l: any) => l.platforms?.name?.toLowerCase().includes("amazon")));
+                return (
+                  <section className="admin-panel mt-6">
+                    <header><h3 className="text-foreground">Recently added Amazon products</h3>{amazon.length > 8 && <Button variant="outline" size="sm" onClick={() => goTo("products")}>See all {amazon.length.toLocaleString()}</Button>}</header>
+                    <div className="admin-panel-body space-y-2">
+                      {amazon.slice(0, 8).map((p: any) => (
+                        <div key={p.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
+                          <img src={p.image_url || "/placeholder.svg"} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg border border-border bg-secondary object-contain" />
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-semibold text-foreground text-sm truncate">{p.title}</h4>
+                            <p className="text-xs text-muted-foreground">{shopNameFor(p.owner_id)} · {p.platform_listings?.length || 0} store link(s)</p>
+                          </div>
+                          <div className="flex gap-1 shrink-0">
+                            <Button variant="ghost" size="icon" aria-label="Edit product" title="Edit" onClick={() => { goTo("products"); openEditProduct(p); }}><Edit className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" aria-label="Delete product" title="Delete" className="hover:text-destructive" onClick={() => handleDeleteProduct(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                          </div>
+                        </div>
+                      ))}
+                      {amazon.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No Amazon products added yet.</p>}
                     </div>
-                    <div className="flex gap-2 shrink-0">
-                      <button onClick={() => openEditProduct(p)} className="text-primary hover:opacity-70 p-1.5 rounded-lg hover:bg-secondary"><Edit className="h-4 w-4" /></button>
-                      <button onClick={() => handleDeleteProduct(p.id)} className="text-destructive hover:opacity-70 p-1.5 rounded-lg hover:bg-secondary"><Trash2 className="h-4 w-4" /></button>
-                    </div>
-                  </div>
-                ))}
-                {(!products || products.filter((p: any) => p.platform_listings?.some((l: any) => l.platforms?.name?.toLowerCase().includes("amazon"))).length === 0) && (
-                  <p className="text-sm text-muted-foreground text-center py-8">No Amazon products added yet.</p>
-                )}
-              </div>
+                  </section>
+                );
+              })()}
             </div>
           )}
 
@@ -1909,25 +1578,31 @@ const AdminPanel = () => {
           {activeTab === "post-settings" && <AiPostSettingsTab />}
           {activeTab === "n8n" && <N8nTab />}
           {activeTab === "api" && <ApiWebhooksTab />}
+          {activeTab === "meta" && <MetaIntegrationTab />}
+          {activeTab === "reel-webhooks" && <ReelWebhooksTab />}
           {activeTab === "whatsapp" && <WhatsAppTab />}
 
           {activeTab === "integrations" && <IntegrationsTab />}
+          {activeTab === "print-on-demand" && <PrintOnDemandTab />}
           {activeTab === "subadmins" && <SubAdminsTab />}
           {activeTab === "sub-access" && <SubUserAccessTab />}
+          {activeTab === "managed-shops" && <ManagedShopsTab />}
           {activeTab === "subshop-analytics" && <SubshopAnalyticsTab />}
           {activeTab === "page-analytics" && <PageAnalyticsTab />}
           {activeTab === "curators" && <CuratorAppsTab />}
           {activeTab === "expired" && <ExpiredProductsTab />}
           {activeTab === "card-design" && <CardDesignTab />}
+          {activeTab === "enhance-prompts" && <EnhancePromptsTab />}
           {activeTab === "orders" && <OrdersManager />}
-          {activeTab === "own-products" && user && <OwnProductTab ownerId={user.id} />}
+          {activeTab === "own-products" && user && <OwnProductTab key={targetOwnerId || user.id} ownerId={targetOwnerId || user.id} />}
+          {activeTab === "growth" && <GrowthTab products={products ?? []} />}
           {activeTab === "merchandising" && <MerchandisingTab products={products ?? []} userId={user?.id} isAdmin />}
           {activeTab === "delivery" && user && <StoreDeliveryTab ownerId={user.id} />}
 
           {/* Linktree Sync */}
           {activeTab === "linktree" && (
             <div>
-              <h2 className="text-2xl font-bold text-foreground mb-2">Linktree Shop Sync</h2>
+              <h2 className="text-2xl font-bold text-foreground mb-2">Linktree</h2>
               <p className="text-sm text-muted-foreground mb-6">Import products from your Linktree shop automatically.</p>
 
               <div className="bg-card rounded-2xl border border-border p-6 shadow-card max-w-2xl mb-6">
@@ -1945,6 +1620,10 @@ const AdminPanel = () => {
                         const { data, error } = await supabase.functions.invoke("linktree-sync", {
                           body: { action: "preview", linktree_url: linktreeUrl },
                         });
+                        if (!error && data?.success) {
+                          const { error: urlErr } = await supabase.from("admin_settings").upsert({ key: "linktree_url", value: linktreeUrl.trim() }, { onConflict: "key" });
+                          if (urlErr) console.warn("Linktree address not remembered", urlErr.message);
+                        }
                         if (error) throw error;
                         if (data?.success) {
                           setLinktreeProducts(data.products || []);
@@ -1961,7 +1640,7 @@ const AdminPanel = () => {
                       {linktreeLoading ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Scanning...</> : <><RefreshCw className="h-3.5 w-3.5" /> Scan Products</>}
                     </button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Your Linktree URL is pre-filled. Click Scan to preview products before importing.</p>
+                  <p className="text-[10px] text-muted-foreground">Your last scanned Linktree is remembered. Click Scan to preview products before importing.</p>
                 </div>
               </div>
 
@@ -2014,72 +1693,72 @@ const AdminPanel = () => {
           )}
 
           {/* Products */}
-          {activeTab === "products" && (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h2 className="text-xl md:text-2xl font-bold text-foreground">All Products</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">{(productCategoryFilter ? products?.filter((p:any)=>p.category_id===productCategoryFilter).length : products?.length) || 0} products · Track performance</p>
+          {activeTab === "products" && (() => {
+            const clickCounts = new Map<string, number>();
+            const titleToId = new Map<string, string>((products || []).map((p: any) => [p.title, p.id]));
+            for (const c of (clicks || []) as any[]) {
+              const id = c.product_id || titleToId.get(c.platform_listings?.products?.title);
+              if (id) clickCounts.set(id, (clickCounts.get(id) || 0) + 1);
+            }
+            const q = productSearch.trim().toLowerCase();
+            const filtered = (products || [])
+              .filter((p: any) => !productCategoryFilter || p.category_id === productCategoryFilter)
+              .filter((p: any) => !productStoreFilter || shopNameFor(p.owner_id) === productStoreFilter)
+              .filter((p: any) => productStatus === "all" || (productStatus === "active" ? !p.is_hidden : productStatus === "expired" ? p.is_hidden : p.is_featured))
+              .filter((p: any) => !q || String(p.title || "").toLowerCase().includes(q) || String(p.brands?.name || "").toLowerCase().includes(q))
+              .map((p: any, i: number) => ({ p, i, shop: shopNameFor(p.owner_id) }))
+              .sort((x, y) => x.shop.localeCompare(y.shop) || x.i - y.i)
+              .map((x) => x.p);
+            const visible = filtered.slice(0, productLimit);
+            const shopCounts = filtered.reduce((acc: Record<string, number>, p: any) => { const k = shopNameFor(p.owner_id); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+            const hiddenCount = (products || []).filter((p: any) => p.is_hidden).length;
+            return (
+            <div className="admin-stack">
+              <div className="admin-page-heading">
+                <div className="min-w-0">
+                  <h2 className="text-foreground">Products</h2>
+                  <p className="text-muted-foreground">Edit, hide and promote every product. Newest first within each shop.</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={refreshPricesNow}
-                    disabled={priceRefreshing}
-                    title="Re-scrape prices & discounts for all active products"
-                    className="inline-flex items-center gap-1.5 border border-border bg-card text-foreground px-3 py-2.5 rounded-xl text-xs font-semibold hover:bg-secondary transition-colors disabled:opacity-50">
-                    {priceRefreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                    Refresh prices
-                  </button>
-                  <button onClick={() => { setShowProductForm(true); setEditingProduct(null); setDisplayImagesProduct([]); setQuickDescSeed(""); setProductBrandId(""); setProductForm({ title: "", short_description: "", full_description: "", image_url: "", image_urls: [], category_id: productCategoryFilter || "", is_featured: false, tags: "", rating: "0", review_count: "0" }); }}
-                    className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm">
-                    <Plus className="h-4 w-4" /> Add
-                  </button>
+                <div className="admin-page-actions">
+                  <Button variant="outline" size="sm" onClick={refreshPricesNow} disabled={priceRefreshing} title="Check current prices and discounts for all active products">
+                    {priceRefreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Refresh prices
+                  </Button>
+                  <Button size="sm" onClick={() => { setShowProductForm(true); setEditingProduct(null); setDisplayImagesProduct([]); setProductVideos([]); setQuickDescSeed(""); setProductBrandId(""); setProductForm({ title: "", short_description: "", full_description: "", image_url: "", image_urls: [], category_id: productCategoryFilter || "", is_featured: false, tags: "", rating: "0", review_count: "0" }); }}>
+                    <Plus className="h-4 w-4" /> Add product
+                  </Button>
                 </div>
               </div>
-              <div className="mb-4 flex items-center gap-2 flex-wrap">
-                <span className="text-xs text-muted-foreground">Store:</span>
-                <select
-                  value={productStoreFilter}
-                  onChange={(e) => setProductStoreFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-full bg-secondary border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-                >
-                  <option value="">All stores</option>
-                  {Array.from(new Set((products || []).map((p: any) => shopNameFor(p.owner_id))))
-                    .sort((a, b) => String(a).localeCompare(String(b)))
-                    .map((name) => (
-                      <option key={String(name)} value={String(name)}>{String(name)}</option>
-                    ))}
+
+              <div className="admin-kpi-grid">
+                <div className="admin-kpi"><div className="admin-kpi-top"><span className="text-muted-foreground">Products</span><Package className="h-4 w-4 text-muted-foreground" /></div><p className="admin-kpi-value text-foreground">{(products?.length || 0).toLocaleString()}</p></div>
+                <div className="admin-kpi"><div className="admin-kpi-top"><span className="text-muted-foreground">Showing to shoppers</span><CheckCircle className="h-4 w-4 text-muted-foreground" /></div><p className="admin-kpi-value text-foreground">{((products?.length || 0) - hiddenCount).toLocaleString()}</p></div>
+                <div className="admin-kpi"><div className="admin-kpi-top"><span className="text-muted-foreground">Expired / hidden</span><AlertCircle className="h-4 w-4 text-muted-foreground" /></div><p className="admin-kpi-value text-foreground">{hiddenCount.toLocaleString()}</p></div>
+                <div className="admin-kpi"><div className="admin-kpi-top"><span className="text-muted-foreground">View Deal clicks</span><MousePointer className="h-4 w-4 text-muted-foreground" /></div><p className="admin-kpi-value text-foreground">{(clicks?.length || 0).toLocaleString()}</p></div>
+              </div>
+
+              <div className="admin-product-toolbar">
+                <label className="admin-product-search">
+                  <Search className="h-4 w-4 text-muted-foreground" />
+                  <input type="search" aria-label="Search products" placeholder="Search by product or brand" value={productSearch} onChange={(e) => setProductSearch(e.target.value)} />
+                </label>
+                <select aria-label="Shop" value={productStoreFilter} onChange={(e) => setProductStoreFilter(e.target.value)}>
+                  <option value="">All shops</option>
+                  {Array.from(new Set((products || []).map((p: any) => shopNameFor(p.owner_id)))).sort((x, y) => String(x).localeCompare(String(y))).map((name) => (
+                    <option key={String(name)} value={String(name)}>{String(name)}</option>
+                  ))}
                 </select>
-                {productCategoryFilter && (
-                  <>
-                    <span className="text-xs text-muted-foreground">Filtered by:</span>
-                    <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/30 px-3 py-1.5 rounded-full text-xs font-semibold">
-                      {categories?.find((c)=>c.id===productCategoryFilter)?.icon} {categories?.find((c)=>c.id===productCategoryFilter)?.name || "Category"}
-                      <button onClick={() => setProductCategoryFilter(null)} className="ml-1 hover:opacity-70">✕</button>
-                    </span>
-                  </>
-                )}
+                <select aria-label="Category" value={productCategoryFilter || ""} onChange={(e) => setProductCategoryFilter(e.target.value || null)}>
+                  <option value="">All categories</option>
+                  {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <select aria-label="Status" value={productStatus} onChange={(e) => setProductStatus(e.target.value as typeof productStatus)}>
+                  <option value="all">Any status</option>
+                  <option value="active">Showing</option>
+                  <option value="expired">Expired / hidden</option>
+                  <option value="featured">Featured</option>
+                </select>
               </div>
-
-
-              {/* Summary row */}
-              {(() => {
-                const totalClicks = clicks?.length || 0;
-                return (
-                  <div className="grid grid-cols-2 gap-3 mb-5">
-                    <div className="bg-card rounded-xl border border-border p-3.5 text-center">
-                      <p className="text-[10px] text-muted-foreground font-medium">Total Clicks</p>
-                      <p className="text-lg font-bold text-foreground">{totalClicks}</p>
-                    </div>
-                    <div className="bg-card rounded-xl border border-border p-3.5 text-center">
-                      <p className="text-[10px] text-muted-foreground font-medium">Commission</p>
-                      <p className="text-[11px] font-semibold text-primary leading-tight mt-1">
-                        Commission as per your affiliate store
-                      </p>
-                    </div>
-                  </div>
-                );
-              })()}
+              <p className="text-xs text-muted-foreground -mt-2">{filtered.length.toLocaleString()} {filtered.length === 1 ? "product" : "products"} match{filtered.length === 1 ? "es" : ""}{(q || productStoreFilter || productCategoryFilter || productStatus !== "all") && <> · <button type="button" className="underline" onClick={() => { setProductSearch(""); setProductStoreFilter(""); setProductCategoryFilter(null); setProductStatus("all"); }}>Clear filters</button></>}</p>
 
               {showProductForm && (
                 <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowProductForm(false)}>
@@ -2088,9 +1767,9 @@ const AdminPanel = () => {
                     <div className="space-y-3">
                       <InputField label="Title" placeholder="Product title" value={productForm.title} onChange={(e: any) => setProductForm({ ...productForm, title: e.target.value })} />
                       {/* Quick AI description */}
-                      <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3">
+                      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
                         <label className="text-[11px] font-bold text-foreground mb-1.5 flex items-center gap-1.5">
-                          <Sparkles className="h-3 w-3 text-purple-500" /> Quick description
+                          <Sparkles className="h-3 w-3 text-primary" /> Quick description
                         </label>
                         <div className="flex gap-2">
                           <input
@@ -2098,10 +1777,10 @@ const AdminPanel = () => {
                             value={quickDescSeed}
                             onChange={(e) => setQuickDescSeed(e.target.value)}
                             placeholder="e.g. wireless gaming mouse, 8000 dpi, RGB"
-                            className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-purple-500/30"
+                            className="flex-1 px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                           />
                           <button type="button" onClick={() => handleQuickDescription("product")} disabled={quickDescBusy === "product"}
-                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50">
+                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50">
                             {quickDescBusy === "product" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
                             Generate
                           </button>
@@ -2166,7 +1845,7 @@ const AdminPanel = () => {
                                       <img src={url} alt={`img-${idx}`} className="w-full h-full object-contain bg-background" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                                     </button>
                                     <button type="button" onClick={() => toggleDisplayImage(url, "product")}
-                                      className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow-md transition ${isDisplayed ? "bg-green-500 text-white" : "bg-background border border-border text-muted-foreground hover:bg-green-500/10"}`}
+                                      className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow-md transition ${isDisplayed ? "bg-primary text-primary-foreground" : "bg-background border border-border text-muted-foreground hover:bg-primary/10"}`}
                                       title={isDisplayed ? "Shown on product card" : "Hidden from product card"}>
                                       {isDisplayed ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
                                     </button>
@@ -2200,6 +1879,8 @@ const AdminPanel = () => {
                         }} />
                       </div>
 
+                      <ProductVideoUploader videos={productVideos} onChange={setProductVideos} />
+
                       <div>
                         <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
                         <select value={productForm.category_id} onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
@@ -2211,7 +1892,7 @@ const AdminPanel = () => {
                       <BrandSelect value={productBrandId} onChange={setProductBrandId} />
                       {!editingProduct && (
                         <CollectionSelect
-                          ownerId={mainShopOwnerId}
+                          ownerId={targetOwnerId}
                           value={productCollectionId}
                           onChange={setProductCollectionId}
                         />
@@ -2265,195 +1946,91 @@ const AdminPanel = () => {
                 </div>
               )}
 
-              {/* Product cards with clicks, commission, revenue */}
-              <div className="space-y-3">
-                {Object.entries(
-                  (products || [])
-                   .filter((p: any) => !productCategoryFilter || p.category_id === productCategoryFilter)
-                    .filter((p: any) => !productStoreFilter || shopNameFor(p.owner_id) === productStoreFilter)
-
-                    .reduce((acc: Record<string, any[]>, p: any) => {
-                      const key = shopNameFor(p.owner_id);
-                      (acc[key] ||= []).push(p);
-                      return acc;
-                    }, {}),
-                )
-                  .sort((a, b) => a[0].localeCompare(b[0]))
-                  .map(([shopName, shopProducts]: [string, any[]]) => (
-                <div key={shopName} className="space-y-3">
-                  <div className="flex items-center gap-2 pt-2">
-                    <Store className="h-4 w-4 text-primary" />
-                    <h3 className="text-sm font-bold text-foreground">{shopName}</h3>
-                    <span className="text-[11px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{shopProducts.length}</span>
-                    <div className="flex-1 h-px bg-border" />
-                  </div>
-                {shopProducts.map((p: any) => {
+              <div className="admin-product-list">
+                {visible.map((p: any, idx: number) => {
                   const listing = p.platform_listings?.[0];
                   const price = listing ? Number(listing.price) : 0;
-                  const productClicks = clicks?.filter((c: any) => {
-                    const clickProductTitle = c.platform_listings?.products?.title;
-                    const clickProductId = c.product_id;
-                    return clickProductId === p.id || clickProductTitle === p.title;
-                  }) || [];
-                  const clickCount = productClicks.length;
-
+                  const shop = shopNameFor(p.owner_id);
+                  const newGroup = idx === 0 || shopNameFor(visible[idx - 1].owner_id) !== shop;
+                  const setField = async (patch: Record<string, unknown>) => {
+                    const { error } = await supabase.from("products").update(patch as any).eq("id", p.id);
+                    if (error) toast({ title: "Couldn't save", description: error.message, variant: "destructive" });
+                    queryClient.invalidateQueries({ queryKey: ["products"] });
+                  };
                   return (
-                    <div key={p.id} className="overflow-hidden rounded-lg border border-[#E5E5E5] bg-white transition-colors hover:border-accent/60">
-                      <div className="flex items-start gap-3 p-4">
-                        {/* Product image */}
-                        <div className="relative shrink-0">
-                          <img src={p.image_url || "/placeholder.svg"} alt={p.title}
-                            className="h-20 w-20 rounded-lg border border-[#E5E5E5] bg-[#F7F7F5] object-contain md:h-24 md:w-24" />
-                          {p.is_featured && (
-                            <span className="absolute -right-1 -top-1 rounded-full bg-accent px-1.5 py-0.5 text-[8px] font-bold text-accent-foreground">⭐</span>
-                          )}
-                          {p.is_hidden && (
-                            <span className="absolute -top-1 -left-1 bg-destructive text-destructive-foreground text-[8px] font-bold px-1.5 py-0.5 rounded-full">Expired</span>
-                          )}
+                    <div key={p.id} className="contents">
+                      {newGroup && (
+                        <div className="admin-product-group">
+                          <Store className="h-4 w-4 text-primary" /><h3 className="text-foreground">{shop}</h3>
+                          <span className="admin-subtab-count">{shopCounts[shop] || 0}</span>
                         </div>
-
-                        {/* Info */}
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-semibold text-foreground text-sm leading-tight line-clamp-2">{p.title}</h4>
-                          <p className="text-xs text-muted-foreground mt-1">{p.categories?.name || "No category"}</p>
-                          
-                          {/* Price */}
-                          {listing && (
-                            <div className="flex items-center gap-2 mt-1.5">
-                              <span className="text-base font-bold text-foreground">${price.toFixed(2)}</span>
-                              {listing.original_price && Number(listing.original_price) > price && (
-                                <span className="text-xs text-muted-foreground line-through">${Number(listing.original_price).toFixed(2)}</span>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Commission */}
-                          <p className="text-xs font-medium text-primary mt-1">Commission as per your affiliate store</p>
+                      )}
+                      <article className="admin-product-row">
+                        <div className="admin-product-thumb">
+                          <img src={p.image_url || "/placeholder.svg"} alt="" loading="lazy" decoding="async" onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg"; }} />
                         </div>
-
-                        {/* Actions dropdown */}
-                        <div className="flex flex-col items-end gap-1 shrink-0">
-                          <div className="flex gap-1">
-                            <button onClick={() => { setListingProductId(p.id); setShowListingForm(true); }}
-                              title="Add listing"
-                              className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-secondary transition-colors">
-                              <Plus className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => refreshSingleProduct(p.id)}
-                              disabled={refreshingProductId === p.id}
-                              title="Refresh price & discount for this product"
-                              className="text-muted-foreground hover:text-primary p-1.5 rounded-lg hover:bg-secondary transition-colors disabled:opacity-50">
-                              {refreshingProductId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                            </button>
-                            <button
-                              onClick={async () => {
-                                const link = productShareUrl(p.id);
-                                await navigator.clipboard.writeText(link);
-                                toast({ title: "📋 Share link copied", description: "Paste in WhatsApp/FB — preview shows image with price & savings." });
-                              }}
-                              title="Copy share link (with price image)"
-                              className="text-muted-foreground hover:text-green-600 p-1.5 rounded-lg hover:bg-secondary transition-colors">
-                              <Link2 className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-                                window.open(`${supabaseUrl}/functions/v1/share-product?id=${p.id}&og=1`, "_blank");
-                              }}
-                              title="Preview share image"
-                              className="text-muted-foreground hover:text-primary p-1.5 rounded-lg hover:bg-secondary transition-colors">
-                              <ImageIcon className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleGenerateAdVideo(p.id, "animated")}
-                              disabled={generatingVideo === p.id}
-                              title="Animated ad (zoom + text, ~15s render)"
-                              className={`p-1.5 rounded-lg hover:bg-secondary transition-colors disabled:opacity-50 ${
-                                adVideos[p.id]?.status === "ready" && adVideos[p.id]?.url?.includes("-anim-")
-                                  ? "text-accent"
-                                  : "text-muted-foreground hover:text-accent"
-                              }`}>
-                              {generatingVideo === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                            </button>
-                            <button onClick={() => openEditProduct(p)} title="Edit"
-                              className="text-muted-foreground hover:text-primary p-1.5 rounded-lg hover:bg-secondary transition-colors">
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            <button onClick={() => handleDeleteProduct(p.id)} title="Delete"
-                              className="text-muted-foreground hover:text-destructive p-1.5 rounded-lg hover:bg-secondary transition-colors">
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                        <div className="admin-product-info">
+                          <h4 className="text-foreground">{p.title}</h4>
+                          <div className="admin-product-meta text-muted-foreground">
+                            <span>{p.categories?.name || "No category"}</span>
+                            {p.is_featured && <span className="admin-pill admin-pill--warn">Featured</span>}
+                            {p.is_hidden && <span className="admin-pill admin-pill--bad">Expired</span>}
+                            <span className="inline-flex items-center gap-1"><MousePointer className="h-3 w-3" />{clickCounts.get(p.id) || 0} clicks</span>
                           </div>
-                          {/* Preview (Try On / View in Room) */}
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span className="text-[9px] font-semibold text-muted-foreground">Preview</span>
-                            <select
-                              value={(p as any).visualize_mode || "auto"}
-                              onChange={async (e) => {
-                                await supabase.from("products").update({ visualize_mode: e.target.value } as any).eq("id", p.id);
-                                queryClient.invalidateQueries({ queryKey: ["products"] });
-                              }}
-                              title="Show Try On / View in Room on this product"
-                              className="text-[10px] px-2 py-1 rounded-lg bg-secondary border border-border text-foreground outline-none"
-                            >
+                          {listing && (
+                            <p className="admin-product-price text-foreground">
+                              ${price.toFixed(2)}
+                              {listing.original_price && Number(listing.original_price) > price && <span className="text-muted-foreground line-through">${Number(listing.original_price).toFixed(2)}</span>}
+                            </p>
+                          )}
+                          {p.printify_variants?.length > 0 && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{p.printify_variants.length} options</summary><ul className="mt-1 space-y-1">{p.printify_variants.map((v: any) => <li key={v.id}>{v.pod_variant_title || v.title} · ${v.platform_listings?.[0]?.price ?? "—"}</li>)}</ul></details>}
+                        </div>
+                        <div className="admin-product-controls">
+                          <label className="admin-product-switch text-muted-foreground">
+                            {p.is_hidden ? "Hidden" : "Showing"}
+                            <Switch checked={!p.is_hidden} onCheckedChange={(v) => setField({ is_hidden: !v })} aria-label={p.is_hidden ? "Show this product" : "Hide this product"} />
+                          </label>
+                          <label className="admin-product-switch text-muted-foreground">
+                            Preview
+                            <select value={p.visualize_mode || "auto"} onChange={(e) => setField({ visualize_mode: e.target.value })} aria-label="Try On / View in Room">
                               <option value="auto">Auto</option>
                               <option value="tryon">Try On</option>
                               <option value="room">View in Room</option>
                               <option value="off">Off</option>
                             </select>
-                          </div>
-
-                          {/* Hide/Expire toggle */}
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span className={`text-[9px] font-semibold ${p.is_hidden ? 'text-destructive' : 'text-muted-foreground'}`}>
-                              {p.is_hidden ? 'Expired' : 'Active'}
-                            </span>
-                            <button
-                              onClick={async () => {
-                                await supabase.from("products").update({ is_hidden: !p.is_hidden } as any).eq("id", p.id);
-                                queryClient.invalidateQueries({ queryKey: ["products"] });
-                              }}
-                              className={`w-11 h-6 rounded-full relative transition-colors ${p.is_hidden ? 'bg-destructive' : 'bg-green-500'}`}
-                            >
-                              <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${p.is_hidden ? 'left-0.5' : 'right-0.5'}`} />
-                            </button>
-                          </div>
+                          </label>
                         </div>
-                      </div>
-
-                      {/* Stats bar */}
-                      <div className="flex items-center border-t border-border divide-x divide-border bg-secondary/30">
-                        <div className="flex-1 flex items-center justify-center gap-1.5 py-2.5">
-                          <MousePointer className="h-3 w-3 text-muted-foreground" />
-                          <span className="text-xs font-bold text-foreground">{clickCount}</span>
-                          <span className="text-[10px] text-muted-foreground">Clicks</span>
+                        <div className="admin-product-actions">
+                          <Button variant="ghost" size="icon" title="Edit" aria-label="Edit product" onClick={() => openEditProduct(p)}><Edit className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" title="Add another store link" aria-label="Add another store link" onClick={() => { setListingProductId(p.id); setShowListingForm(true); }}><Plus className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" title="Refresh price" aria-label="Refresh price" disabled={refreshingProductId === p.id} onClick={() => refreshSingleProduct(p.id)}>{refreshingProductId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button>
+                          <Button variant="ghost" size="icon" title="Copy share link" aria-label="Copy share link" onClick={async () => {
+                            try { await navigator.clipboard.writeText(productShareUrl(p.id)); toast({ title: "Share link copied", description: "The preview shows the image with price and savings." }); }
+                            catch { toast({ title: "Couldn't copy", description: productShareUrl(p.id) }); }
+                          }}><Link2 className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" title="Preview share image" aria-label="Preview share image" onClick={() => window.open(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/share-product?id=${p.id}&og=1`, "_blank", "noopener")}><ImageIcon className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" title="Make a short animated ad" aria-label="Make a short animated ad" disabled={generatingVideo === p.id} className={adVideos[p.id]?.status === "ready" && adVideos[p.id]?.url?.includes("-anim-") ? "text-primary" : ""} onClick={() => handleGenerateAdVideo(p.id, "animated")}>{generatingVideo === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}</Button>
+                          <Button variant="ghost" size="icon" title="Delete" aria-label="Delete product" className="hover:text-destructive" onClick={() => handleDeleteProduct(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                          <div className="admin-product-publish"><AiPostPublishButton productId={p.id} variant="full" /><SendToStudioButton productId={p.id} compact /></div>
                         </div>
-                        <div className="flex-[2] flex items-center justify-center gap-1.5 py-2.5 px-2">
-                          <TrendingUp className="h-3 w-3 text-primary shrink-0" />
-                          <span className="text-[10px] text-muted-foreground text-center leading-tight">
-                            Commission as per your affiliate store
-                          </span>
-                        </div>
-                        <div className="flex-1 flex items-center justify-center py-1.5 px-2">
-                          <AiPostPublishButton productId={p.id} variant="full" />
-                        </div>
-                      </div>
+                      </article>
                     </div>
                   );
                 })}
-                </div>
-                ))}
-                {(!products || products.length === 0) && (
-                  <div className="text-center py-16">
-                    <Package className="h-12 w-12 text-muted-foreground/20 mx-auto mb-3" />
-                    <p className="text-sm font-medium text-muted-foreground">No products yet</p>
-                    <p className="text-xs text-muted-foreground/70 mt-1">Add your first product to start tracking.</p>
+                {filtered.length === 0 && (
+                  <div className="admin-emptystate">
+                    <Package className="h-6 w-6 text-muted-foreground" />
+                    <p className="text-foreground font-medium">{products?.length ? "No products match these filters" : "No products yet"}</p>
+                    <p className="text-sm text-muted-foreground">{products?.length ? "Try another search or clear the filters." : "Add your first product to start tracking."}</p>
                   </div>
+                )}
+                {filtered.length > visible.length && (
+                  <Button variant="outline" className="w-full" onClick={() => setProductLimit((n) => n + 30)}>Show more ({(filtered.length - visible.length).toLocaleString()} left)</Button>
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* Categories */}
           {activeTab === "categories" && (
@@ -2525,7 +2102,7 @@ const AdminPanel = () => {
                         </div>
                       ) : (
                         <button
-                          onClick={() => { setProductCategoryFilter(c.id); setActiveTab("products"); }}
+                          onClick={() => { setProductCategoryFilter(c.id); goTo("products"); }}
                           className="flex items-center gap-3 flex-1 min-w-0 text-left hover:opacity-80 transition-opacity"
                           title="View products in this category"
                         >
@@ -2623,7 +2200,7 @@ const AdminPanel = () => {
                 </div>
                 <div className="bg-card rounded-2xl border border-border p-6 shadow-card">
                   <h3 className="text-sm font-bold text-foreground mb-1 flex items-center gap-2">
-                    <MessageCircle className="h-4 w-4 text-[#25D366]" /> WhatsApp Group
+                    <MessageCircle className="h-4 w-4 text-deal-green" /> WhatsApp Group
                   </h3>
                   <p className="text-xs text-muted-foreground mb-4">
                     Set your WhatsApp group invite link. A floating WhatsApp button will appear on the site for users to join.
@@ -2639,16 +2216,8 @@ const AdminPanel = () => {
                       onClick={async () => {
                         setWhatsappSaving(true);
                         try {
-                          const { data: existing } = await supabase
-                            .from("admin_settings")
-                            .select("id")
-                            .eq("key", "whatsapp_group_url")
-                            .maybeSingle();
-                          if (existing) {
-                            await supabase.from("admin_settings").update({ value: whatsappUrl }).eq("id", existing.id);
-                          } else {
-                            await supabase.from("admin_settings").insert({ key: "whatsapp_group_url", value: whatsappUrl });
-                          }
+                          const { error } = await supabase.from("admin_settings").upsert({ key: "whatsapp_group_url", value: whatsappUrl.trim() }, { onConflict: "key" });
+                          if (error) throw error;
                           toast({ title: "WhatsApp link saved!" });
                         } catch {
                           toast({ title: "Failed to save", variant: "destructive" });
@@ -2656,7 +2225,7 @@ const AdminPanel = () => {
                         setWhatsappSaving(false);
                       }}
                       disabled={whatsappSaving}
-                      className="gradient-hero text-primary-foreground px-5 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                      className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
                     >
                       {whatsappSaving ? <Loader2 className="h-4 w-4 animate-spin inline mr-1.5" /> : null}
                       Save WhatsApp Link
@@ -2684,16 +2253,8 @@ const AdminPanel = () => {
                       onClick={async () => {
                         setXSocialSaving(true);
                         try {
-                          const { data: existing } = await supabase
-                            .from("admin_settings")
-                            .select("id")
-                            .eq("key", "x_social_url")
-                            .maybeSingle();
-                          if (existing) {
-                            await supabase.from("admin_settings").update({ value: xSocialUrl }).eq("id", existing.id);
-                          } else {
-                            await supabase.from("admin_settings").insert({ key: "x_social_url", value: xSocialUrl });
-                          }
+                          const { error } = await supabase.from("admin_settings").upsert({ key: "x_social_url", value: xSocialUrl.trim() }, { onConflict: "key" });
+                          if (error) throw error;
                           toast({ title: "X link saved!" });
                         } catch {
                           toast({ title: "Failed to save", variant: "destructive" });
@@ -2775,7 +2336,7 @@ const AdminPanel = () => {
                       }`}
                     >
                       <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        className={`inline-block h-5 w-5 transform rounded-full bg-card shadow transition-transform ${
                           headerBannerEnabled ? "translate-x-6" : "translate-x-1"
                         }`}
                       />
@@ -2850,11 +2411,11 @@ const AdminPanel = () => {
 
       {/* WhatsApp Share Popup */}
       {lastAddedProduct && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-foreground/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl p-6 max-w-md w-full space-y-4 shadow-xl">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                <CheckCircle className="h-5 w-5 text-green-500" />
+              <div className="w-10 h-10 rounded-full bg-deal-green/10 flex items-center justify-center">
+                <CheckCircle className="h-5 w-5 text-deal-green" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-foreground">Product Added!</h3>
@@ -2879,6 +2440,13 @@ const AdminPanel = () => {
               </div>
             </div>
 
+            <button
+              onClick={() => { setPostProductId(lastAddedProduct.id); setLastAddedProduct(null); }}
+              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+            >
+              <Sparkles className="h-4 w-4" /> AI Post &amp; Publish
+            </button>
+
             <div className="flex gap-2">
               <button
                 onClick={() => setLastAddedProduct(null)}
@@ -2895,7 +2463,7 @@ const AdminPanel = () => {
                   window.open(waUrl, "_blank");
                   setLastAddedProduct(null);
                 }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-green-600 text-white hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-deal-green text-primary-foreground hover:bg-deal-green/90 transition-colors flex items-center justify-center gap-2"
               >
                 <MessageCircle className="h-4 w-4" /> Share to WhatsApp
               </button>
@@ -2904,14 +2472,18 @@ const AdminPanel = () => {
         </div>
       )}
 
+      {postProductId && (
+        <AiPostPreviewDialog productId={postProductId} onClose={() => setPostProductId(null)} />
+      )}
+
       {/* Image Enhancement Preview Modal */}
       {enhancePreview && enhancePreview.length > 0 && (
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEnhancePreview(null)}>
+        <div className="fixed inset-0 z-[100] bg-foreground/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEnhancePreview(null)}>
           <div className="bg-card rounded-2xl border border-border max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-purple-500" /> Enhanced Images Preview
+                  <Sparkles className="h-4 w-4 text-primary" /> Enhanced Images Preview
                 </h3>
                 <p className="text-[11px] text-muted-foreground">Compare original vs. enhanced. New images are already added to your gallery.</p>
               </div>
@@ -2925,12 +2497,12 @@ const AdminPanel = () => {
                     <img src={pair.before} alt="before" className="w-full aspect-square object-contain rounded-lg border border-border bg-background" />
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] font-semibold text-purple-500 uppercase">Enhanced</span>
-                    <img src={pair.after} alt="after" className="w-full aspect-square object-contain rounded-lg border-2 border-purple-500/40 bg-background" />
+                    <span className="text-[10px] font-semibold text-primary uppercase">Enhanced</span>
+                    <img src={pair.after} alt="after" className="w-full aspect-square object-contain rounded-lg border-2 border-primary/40 bg-background" />
                     <button
                       type="button"
                       onClick={() => { setAmazonLinkForm((p) => ({ ...p, image_url: pair.after })); toast({ title: "✅ Set as primary" }); }}
-                      className="w-full text-[10px] font-semibold py-1.5 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90"
+                      className="w-full text-[10px] font-semibold py-1.5 rounded-md bg-primary text-primary-foreground hover:opacity-90"
                     >
                       Set as primary
                     </button>

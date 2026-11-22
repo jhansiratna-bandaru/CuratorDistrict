@@ -75,7 +75,7 @@ const PageViewTracker = () => {
     const { region, countryCode } = geo();
     const shopSlug = path.startsWith("/shop/") ? path.split("/")[2] || null : null;
 
-    const record = () => {
+    const record = (isHeartbeat = false) => {
       supabase
         .from("page_views")
         .insert({
@@ -87,13 +87,16 @@ const PageViewTracker = () => {
           country_code: countryCode,
           region,
           shop_slug: shopSlug,
+          is_heartbeat: isHeartbeat,
         })
-        .then(() => undefined);
+        .then(({ error }) => {
+          if (error && import.meta.env.DEV) console.warn("Page view not recorded:", error.message);
+        });
     };
 
     record();
     // Heartbeat every 60s keeps the live counter honest for long sessions
-    const t = window.setInterval(record, 60_000);
+    const t = window.setInterval(() => record(true), 60_000);
     return () => window.clearInterval(t);
   }, [location.pathname]);
 

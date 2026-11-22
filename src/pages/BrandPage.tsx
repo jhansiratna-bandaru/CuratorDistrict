@@ -49,7 +49,7 @@ const BrandPage = () => {
             {brand?.logo_url && (
               <img src={brand.logo_url} alt={brand.name} className="h-12 w-12 object-contain" />
             )}
-            <div>
+            <div className="min-w-0">
               <p className="editorial-eyebrow mb-1.5">Brand</p>
               <h1 className="font-display text-3xl md:text-5xl text-foreground leading-none">
                 {brand?.name || slug}

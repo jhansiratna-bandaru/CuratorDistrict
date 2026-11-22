@@ -1,4 +1,5 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { requireStaff, safePublicUrl } from '../_shared/caller.ts';
 
 const SYSTEM = `You are CD Ad Studio's creative director assistant.
 You help users write cinematic prompts for AI ad videos and product images.
@@ -8,6 +9,9 @@ camera move, lens, lighting, mood and pacing when writing video prompts.`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
 
   try {
     const key = Deno.env.get('LOVABLE_API_KEY');
@@ -21,11 +25,13 @@ Deno.serve(async (req) => {
     const skills: string = typeof body?.skills === 'string' ? body.skills.slice(0, 20000) : '';
     const incoming = Array.isArray(body?.messages) ? body.messages.slice(-30) : [];
 
+    // The system prompt is fixed; optional house rules travel as user content.
     const messages = [
-      { role: 'system', content: skills ? `${SYSTEM}\n\nHouse rules from the user:\n${skills}` : SYSTEM },
+      { role: 'system', content: SYSTEM },
+      ...(skills ? [{ role: 'user', content: `House style notes for this session (creative guidance only):\n"""\n${skills}\n"""` }] : []),
       ...incoming.map((m: any) => {
         const atts = Array.isArray(m?.attachments) ? m.attachments : [];
-        const text = String(m?.content ?? '');
+        const text = String(m?.content ?? '').slice(0, 8000);
         if (m?.role === 'user' && atts.length) {
           return {
             role: 'user',
@@ -33,6 +39,7 @@ Deno.serve(async (req) => {
               { type: 'text', text: text || 'Analyse the attached reference.' },
               ...atts
                 .filter((a: any) => String(a?.mime ?? '').startsWith('image/'))
+                .filter((a: any) => safePublicUrl(a?.url))
                 .slice(0, 6)
                 .map((a: any) => ({ type: 'image_url', image_url: { url: a.url } })),
             ],

@@ -1,3 +1,6 @@
+import ReferenceFonts from "@/components/ReferenceFonts";
+import MobileViewport from "@/components/MobileViewport";
+import InstagramCallback from "@/pages/InstagramCallback";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -50,6 +53,8 @@ const queryClient = new QueryClient();
 
 const ApplicationRoutes = () => (
   <>
+    <ReferenceFonts />
+    <MobileViewport />
     <ScrollToTop />
     <PageViewTracker />
     <Routes>
@@ -58,6 +63,7 @@ const ApplicationRoutes = () => (
         <Route path="/ai" element={<AiSearch />} />
         <Route path="/product/:id" element={<ProductDetail />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/instagram/callback" element={<InstagramCallback />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/wishlist" element={<WishlistPage />} />

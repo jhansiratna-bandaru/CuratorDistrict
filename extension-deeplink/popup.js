@@ -17,13 +17,15 @@ const store = {
 
 if (EMBEDDED) {
   document.addEventListener("DOMContentLoaded", () => document.body.classList.add("embedded"));
-  window.addEventListener("message", (e) => {
-    if (e.data?.type === "cdl-host-url" && typeof e.data.url === "string") {
-      HOST_URL = e.data.url;
-      const input = $("url");
-      if (input && !input.value) input.value = HOST_URL;
-    }
-  });
+  // The host page address comes from the browser itself, never from page messages.
+  (async () => {
+    try {
+      const tab = await chrome.tabs.getCurrent();
+      if (tab?.url) HOST_URL = tab.url;
+    } catch {}
+    const fill = () => { const input = $("url"); if (HOST_URL && input && !input.value) input.value = HOST_URL; };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fill); else fill();
+  })();
   window.addEventListener("load", () => {
     try { parent.postMessage({ type: "cdl-ready" }, "*"); } catch {}
   });

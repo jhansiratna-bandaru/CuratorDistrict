@@ -3,6 +3,9 @@ import { Heart, MessageCircle, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import CommentsDialog from "@/components/CommentsDialog";
 
+// Used when storage is blocked; long enough for the like action to accept.
+const fallbackDeviceId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
 function getDeviceId(): string {
   try {
     const k = "nisiaura_device_id";
@@ -13,7 +16,7 @@ function getDeviceId(): string {
     }
     return v;
   } catch {
-    return "anon";
+    return fallbackDeviceId;
   }
 }
 
@@ -46,15 +49,15 @@ export default function ProductInteractions({
   useEffect(() => {
     let cancel = false;
     (async () => {
-      const [{ count: lc }, { count: cc }, { data: mine }] = await Promise.all([
-        supabase.from("product_likes").select("id", { count: "exact", head: true }).eq("product_id", productId),
+      const [{ data: likeState }, { count: cc }] = await Promise.all([
+        supabase.rpc("get_product_like_state", { _product_id: productId, _device_id: deviceId }),
         supabase.from("product_comments").select("id", { count: "exact", head: true }).eq("product_id", productId),
-        supabase.from("product_likes").select("id").eq("product_id", productId).eq("device_id", deviceId).maybeSingle(),
       ]);
       if (cancel) return;
-      setLikeCount(lc ?? 0);
+      const state = (likeState ?? {}) as { count?: number; liked?: boolean };
+      setLikeCount(Number(state.count ?? 0));
       setCommentCount(cc ?? 0);
-      setLiked(!!mine);
+      setLiked(!!state.liked);
     })();
     return () => { cancel = true; };
   }, [productId, deviceId]);
@@ -63,12 +66,13 @@ export default function ProductInteractions({
     e.stopPropagation();
     if (busy) return;
     setBusy(true);
-    if (liked) {
-      setLiked(false); setLikeCount((c) => Math.max(0, c - 1));
-      await supabase.from("product_likes").delete().eq("product_id", productId).eq("device_id", deviceId);
-    } else {
-      setLiked(true); setLikeCount((c) => c + 1);
-      await supabase.from("product_likes").insert([{ product_id: productId, device_id: deviceId }]);
+    const next = !liked;
+    setLiked(next); setLikeCount((c) => Math.max(0, c + (next ? 1 : -1)));
+    const { data } = await supabase.rpc("set_product_like", { _product_id: productId, _device_id: deviceId, _liked: next });
+    if (data) {
+      const state = data as { count?: number; liked?: boolean };
+      setLikeCount(Number(state.count ?? 0));
+      setLiked(!!state.liked);
     }
     setBusy(false);
   };

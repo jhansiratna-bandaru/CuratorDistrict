@@ -80,8 +80,17 @@ Deno.serve(async (req) => {
 
     const user = await currentUser(req);
     if (!user) return json({ success: false, message: "Not authenticated" }, 401);
+    const { data: isAdminRole } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
+    const isAdmin = Boolean(isAdminRole);
+    /** Only the job's creator or an admin may read or change an existing job. */
+    const ownsJob = async (id: string) => {
+      if (!id) return false;
+      const { data } = await admin.from("reel_jobs").select("created_by").eq("job_id", id).maybeSingle();
+      return Boolean(data) && (isAdmin || data!.created_by === user.id);
+    };
 
     if (action === "status") {
+      if (!(await ownsJob(String(body.job_id || "")))) return json({ success: false, message: "Job not found" }, 404);
       const { data, error } = await admin
         .from("reel_jobs")
         .select("job_id, workspace, status, approval_status, asset_url, hook, caption, error, request, created_at")
@@ -93,6 +102,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "set_status") {
+      if (!(await ownsJob(String(body.job_id || "")))) return json({ success: false, message: "Job not found" }, 404);
       const status = String(body.status || "");
       if (!STATES.includes(status)) return json({ success: false, message: "Unknown status" }, 400);
       const patch: Record<string, unknown> = { status };
@@ -112,6 +122,7 @@ Deno.serve(async (req) => {
     let callbackToken = crypto.randomUUID();
 
     if (action === "retry" && jobId) {
+      if (!(await ownsJob(jobId))) return json({ success: false, message: "Job not found" }, 404);
       const { data: existing } = await admin
         .from("reel_jobs")
         .select("request, workspace")

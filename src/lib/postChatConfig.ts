@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { loadSecretStatus, saveSecret, type SecretStatus } from "@/lib/secretSettings";
 
 export type PostChatProvider = "openai" | "claude" | "deepseek";
 
@@ -29,7 +30,8 @@ export async function loadPostChatConfig(): Promise<PostChatConfig> {
   const { data } = await supabase
     .from("admin_settings")
     .select("key, value")
-    .in("key", [POST_CHAT_CONFIG_KEY, "openai_api_key", "anthropic_api_key", "deepseek_api_key"]);
+    .in("key", [POST_CHAT_CONFIG_KEY]);
+  const keys = await loadSecretStatus(["openai_api_key", "anthropic_api_key", "deepseek_api_key"]).catch(() => ({} as SecretStatus));
 
   const raw = data?.find((r: any) => r.key === POST_CHAT_CONFIG_KEY)?.value;
   let parsed: Partial<PostChatConfig> = {};
@@ -41,9 +43,9 @@ export async function loadPostChatConfig(): Promise<PostChatConfig> {
   return {
     ...DEFAULT_POST_CHAT_CONFIG,
     ...parsed,
-    hasOpenaiKey: !!data?.find((r: any) => r.key === "openai_api_key")?.value,
-    hasClaudeKey: !!data?.find((r: any) => r.key === "anthropic_api_key")?.value,
-    hasDeepseekKey: !!data?.find((r: any) => r.key === "deepseek_api_key")?.value,
+    hasOpenaiKey: !!keys.openai_api_key?.isSet,
+    hasClaudeKey: !!keys.anthropic_api_key?.isSet,
+    hasDeepseekKey: !!keys.deepseek_api_key?.isSet,
   };
 }
 
@@ -63,12 +65,11 @@ export async function savePostChatConfig(
       }),
     },
   ];
-  if (keys.openai?.trim()) rows.push({ key: "openai_api_key", value: keys.openai.trim() });
-  if (keys.claude?.trim()) rows.push({ key: "anthropic_api_key", value: keys.claude.trim() });
-  if (keys.deepseek?.trim()) rows.push({ key: "deepseek_api_key", value: keys.deepseek.trim() });
-
   const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
   if (error) throw error;
+  if (keys.openai?.trim()) await saveSecret("openai_api_key", keys.openai);
+  if (keys.claude?.trim()) await saveSecret("anthropic_api_key", keys.claude);
+  if (keys.deepseek?.trim()) await saveSecret("deepseek_api_key", keys.deepseek);
 }
 
 export interface PostChatMessage {

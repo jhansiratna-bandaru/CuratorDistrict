@@ -10,10 +10,189 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
+      admin_alert_config: {
+        Row: {
+          endpoint: string | null
+          id: boolean
+        }
+        Insert: {
+          endpoint?: string | null
+          id?: boolean
+        }
+        Update: {
+          endpoint?: string | null
+          id?: boolean
+        }
+        Relationships: []
+      }
+      admin_alert_dispatch: {
+        Row: {
+          claimed: boolean
+          created_at: string
+          id: string
+          token: string
+        }
+        Insert: {
+          claimed?: boolean
+          created_at?: string
+          id?: string
+          token?: string
+        }
+        Update: {
+          claimed?: boolean
+          created_at?: string
+          id?: string
+          token?: string
+        }
+        Relationships: []
+      }
+      admin_alert_log: {
+        Row: {
+          created_at: string
+          event_key: string
+        }
+        Insert: {
+          created_at?: string
+          event_key: string
+        }
+        Update: {
+          created_at?: string
+          event_key?: string
+        }
+        Relationships: []
+      }
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json
+          id: string
+          target: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          target?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          target?: string | null
+        }
+        Relationships: []
+      }
+      admin_email_messages: {
+        Row: {
+          audience: string
+          body: string
+          button_label: string | null
+          button_url: string | null
+          created_at: string
+          error: string | null
+          heading: string | null
+          id: string
+          recipient_email: string
+          recipient_name: string | null
+          sent_by: string | null
+          status: string
+          subject: string
+          template_id: string | null
+        }
+        Insert: {
+          audience?: string
+          body: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          error?: string | null
+          heading?: string | null
+          id?: string
+          recipient_email: string
+          recipient_name?: string | null
+          sent_by?: string | null
+          status?: string
+          subject: string
+          template_id?: string | null
+        }
+        Update: {
+          audience?: string
+          body?: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          error?: string | null
+          heading?: string | null
+          id?: string
+          recipient_email?: string
+          recipient_name?: string | null
+          sent_by?: string | null
+          status?: string
+          subject?: string
+          template_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_email_messages_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "admin_email_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_email_templates: {
+        Row: {
+          body: string
+          button_label: string | null
+          button_url: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          heading: string | null
+          id: string
+          name: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          button_label?: string | null
+          button_url?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          heading?: string | null
+          id?: string
+          name: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          button_label?: string | null
+          button_url?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          heading?: string | null
+          id?: string
+          name?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       admin_settings: {
         Row: {
           created_at: string
@@ -85,6 +264,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ai_search_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          response: Json
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          response: Json
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          response?: Json
+        }
+        Relationships: []
       }
       animatics: {
         Row: {
@@ -175,6 +372,41 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      book_print_specs: {
+        Row: {
+          cover_path: string
+          created_at: string
+          interior_path: string
+          owner_id: string
+          pod_package_id: string
+          product_id: string
+        }
+        Insert: {
+          cover_path: string
+          created_at?: string
+          interior_path: string
+          owner_id: string
+          pod_package_id: string
+          product_id: string
+        }
+        Update: {
+          cover_path?: string
+          created_at?: string
+          interior_path?: string
+          owner_id?: string
+          pod_package_id?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "book_print_specs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       brands: {
         Row: {
@@ -651,6 +883,45 @@ export type Database = {
         }
         Relationships: []
       }
+      curator_payouts: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          id: string
+          notes: string | null
+          paid_at: string | null
+          period_label: string | null
+          reference: string | null
+          shop_owner_id: string
+          status: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          currency?: string
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          period_label?: string | null
+          reference?: string | null
+          shop_owner_id: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          period_label?: string | null
+          reference?: string | null
+          shop_owner_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       deep_links: {
         Row: {
           amazon_tag: string | null
@@ -725,6 +996,92 @@ export type Database = {
           cost?: number
           feature?: string
           label?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      flash_sales: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          is_active: boolean
+          product_id: string
+          sale_price: number
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          is_active?: boolean
+          product_id: string
+          sale_price: number
+          starts_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          is_active?: boolean
+          product_id?: string
+          sale_price?: number
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flash_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      home_discovery_tiles: {
+        Row: {
+          ai_hint: string | null
+          created_at: string
+          description: string | null
+          display_order: number
+          ends_on: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          kind: string
+          starts_on: string | null
+          tagline: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          ai_hint?: string | null
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          ends_on?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          kind: string
+          starts_on?: string | null
+          tagline?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          ai_hint?: string | null
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          ends_on?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          kind?: string
+          starts_on?: string | null
+          tagline?: string | null
+          title?: string
           updated_at?: string
         }
         Relationships: []
@@ -966,6 +1323,41 @@ export type Database = {
         }
         Relationships: []
       }
+      lulu_fulfillments: {
+        Row: {
+          job_id: string | null
+          last_error: string | null
+          order_id: string
+          shipments: Json
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          job_id?: string | null
+          last_error?: string | null
+          order_id: string
+          shipments?: Json
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          job_id?: string | null
+          last_error?: string | null
+          order_id?: string
+          shipments?: Json
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lulu_fulfillments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       maintenance_control: {
         Row: {
           contact: string | null
@@ -1170,6 +1562,7 @@ export type Database = {
           customer_email: string | null
           customer_name: string
           customer_phone: string
+          discount: number
           id: string
           notes: string | null
           order_number: string
@@ -1177,14 +1570,19 @@ export type Database = {
           payment_method: string
           payment_status: string
           postal_code: string
+          printful_order_id: string | null
+          printful_status: string | null
           printify_order_id: string | null
           printify_status: string | null
+          promo_code: string | null
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
           shipping_fee: number
           shipping_zone_id: string | null
           state: string | null
           status: string
+          stripe_checkout_session_id: string | null
+          stripe_payment_intent_id: string | null
           subtotal: number
           tax: number
           total: number
@@ -1204,6 +1602,7 @@ export type Database = {
           customer_email?: string | null
           customer_name: string
           customer_phone: string
+          discount?: number
           id?: string
           notes?: string | null
           order_number?: string
@@ -1211,14 +1610,19 @@ export type Database = {
           payment_method?: string
           payment_status?: string
           postal_code: string
+          printful_order_id?: string | null
+          printful_status?: string | null
           printify_order_id?: string | null
           printify_status?: string | null
+          promo_code?: string | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           shipping_fee?: number
           shipping_zone_id?: string | null
           state?: string | null
           status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
           subtotal?: number
           tax?: number
           total?: number
@@ -1238,6 +1642,7 @@ export type Database = {
           customer_email?: string | null
           customer_name?: string
           customer_phone?: string
+          discount?: number
           id?: string
           notes?: string | null
           order_number?: string
@@ -1245,14 +1650,19 @@ export type Database = {
           payment_method?: string
           payment_status?: string
           postal_code?: string
+          printful_order_id?: string | null
+          printful_status?: string | null
           printify_order_id?: string | null
           printify_status?: string | null
+          promo_code?: string | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           shipping_fee?: number
           shipping_zone_id?: string | null
           state?: string | null
           status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
           subtotal?: number
           tax?: number
           total?: number
@@ -1277,6 +1687,7 @@ export type Database = {
           created_at: string
           device: string | null
           id: string
+          is_heartbeat: boolean
           page_title: string | null
           path: string
           referrer: string | null
@@ -1289,6 +1700,7 @@ export type Database = {
           created_at?: string
           device?: string | null
           id?: string
+          is_heartbeat?: boolean
           page_title?: string | null
           path: string
           referrer?: string | null
@@ -1301,6 +1713,7 @@ export type Database = {
           created_at?: string
           device?: string | null
           id?: string
+          is_heartbeat?: boolean
           page_title?: string | null
           path?: string
           referrer?: string | null
@@ -1397,6 +1810,66 @@ export type Database = {
         }
         Relationships: []
       }
+      pod_blanks: {
+        Row: {
+          created_at: string
+          external_product_id: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          print_provider_id: number | null
+          provider: string
+          title: string
+          variants: Json
+        }
+        Insert: {
+          created_at?: string
+          external_product_id: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          print_provider_id?: number | null
+          provider: string
+          title: string
+          variants?: Json
+        }
+        Update: {
+          created_at?: string
+          external_product_id?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          print_provider_id?: number | null
+          provider?: string
+          title?: string
+          variants?: Json
+        }
+        Relationships: []
+      }
+      pod_designs: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string
+          owner_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url: string
+          owner_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string
+          owner_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       price_history: {
         Row: {
           id: string
@@ -1422,6 +1895,56 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "platform_listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      printify_sync_config: {
+        Row: {
+          endpoint: string
+          id: boolean
+        }
+        Insert: {
+          endpoint: string
+          id?: boolean
+        }
+        Update: {
+          endpoint?: string
+          id?: boolean
+        }
+        Relationships: []
+      }
+      printify_sync_dispatch: {
+        Row: {
+          account_id: string
+          claimed: boolean
+          created_at: string
+          id: string
+          page: number
+          token: string
+        }
+        Insert: {
+          account_id: string
+          claimed?: boolean
+          created_at?: string
+          id?: string
+          page?: number
+          token?: string
+        }
+        Update: {
+          account_id?: string
+          claimed?: boolean
+          created_at?: string
+          id?: string
+          page?: number
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "printify_sync_dispatch_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "shop_pod_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -1600,6 +2123,35 @@ export type Database = {
         }
         Relationships: []
       }
+      product_spotlight_captions: {
+        Row: {
+          caption: string
+          content_hash: string
+          created_at: string
+          product_id: string
+        }
+        Insert: {
+          caption: string
+          content_hash: string
+          created_at?: string
+          product_id: string
+        }
+        Update: {
+          caption?: string
+          content_hash?: string
+          created_at?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_spotlight_captions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           allow_custom_design: boolean
@@ -1615,6 +2167,15 @@ export type Database = {
           is_featured: boolean
           is_hidden: boolean
           owner_id: string | null
+          pod_account_id: string | null
+          pod_blank_id: string | null
+          pod_design_url: string | null
+          pod_external_product_id: string | null
+          pod_external_variant_id: string | null
+          pod_group_id: string | null
+          pod_provider: string | null
+          pod_variant_title: string | null
+          printful_variant_id: number | null
           printify_blueprint_id: number | null
           printify_enabled: boolean
           printify_print_provider_id: number | null
@@ -1628,6 +2189,7 @@ export type Database = {
           tags: string[] | null
           title: string
           updated_at: string
+          video_urls: string[]
           visualize_mode: string
         }
         Insert: {
@@ -1644,6 +2206,15 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           owner_id?: string | null
+          pod_account_id?: string | null
+          pod_blank_id?: string | null
+          pod_design_url?: string | null
+          pod_external_product_id?: string | null
+          pod_external_variant_id?: string | null
+          pod_group_id?: string | null
+          pod_provider?: string | null
+          pod_variant_title?: string | null
+          printful_variant_id?: number | null
           printify_blueprint_id?: number | null
           printify_enabled?: boolean
           printify_print_provider_id?: number | null
@@ -1657,6 +2228,7 @@ export type Database = {
           tags?: string[] | null
           title: string
           updated_at?: string
+          video_urls?: string[]
           visualize_mode?: string
         }
         Update: {
@@ -1673,6 +2245,15 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           owner_id?: string | null
+          pod_account_id?: string | null
+          pod_blank_id?: string | null
+          pod_design_url?: string | null
+          pod_external_product_id?: string | null
+          pod_external_variant_id?: string | null
+          pod_group_id?: string | null
+          pod_provider?: string | null
+          pod_variant_title?: string | null
+          printful_variant_id?: number | null
           printify_blueprint_id?: number | null
           printify_enabled?: boolean
           printify_print_provider_id?: number | null
@@ -1686,6 +2267,7 @@ export type Database = {
           tags?: string[] | null
           title?: string
           updated_at?: string
+          video_urls?: string[]
           visualize_mode?: string
         }
         Relationships: [
@@ -1701,6 +2283,20 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_pod_account_id_fkey"
+            columns: ["pod_account_id"]
+            isOneToOne: false
+            referencedRelation: "shop_pod_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_pod_group_id_fkey"
+            columns: ["pod_group_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]
@@ -1762,6 +2358,48 @@ export type Database = {
           updated_at?: string
           user_id?: string
           visual_style?: string | null
+        }
+        Relationships: []
+      }
+      promo_codes: {
+        Row: {
+          amount: number
+          code: string
+          created_at: string
+          discount_type: string
+          ends_at: string | null
+          id: string
+          is_active: boolean
+          max_uses: number | null
+          min_spend: number
+          starts_at: string
+          used_count: number
+        }
+        Insert: {
+          amount?: number
+          code: string
+          created_at?: string
+          discount_type?: string
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_uses?: number | null
+          min_spend?: number
+          starts_at?: string
+          used_count?: number
+        }
+        Update: {
+          amount?: number
+          code?: string
+          created_at?: string
+          discount_type?: string
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_uses?: number | null
+          min_spend?: number
+          starts_at?: string
+          used_count?: number
         }
         Relationships: []
       }
@@ -1904,6 +2542,60 @@ export type Database = {
           postcode_prefixes?: string[]
           rate?: number
           regions?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      shop_pod_accounts: {
+        Row: {
+          created_at: string
+          daily_sync_enabled: boolean
+          external_shop_id: string
+          fulfillment_mode: string
+          id: string
+          is_active: boolean
+          last_sync_at: string | null
+          last_sync_error: string | null
+          last_sync_imported: number
+          owner_id: string
+          provider: string
+          shop_name: string
+          sync_started_at: string | null
+          token_ciphertext: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          daily_sync_enabled?: boolean
+          external_shop_id: string
+          fulfillment_mode?: string
+          id?: string
+          is_active?: boolean
+          last_sync_at?: string | null
+          last_sync_error?: string | null
+          last_sync_imported?: number
+          owner_id: string
+          provider: string
+          shop_name: string
+          sync_started_at?: string | null
+          token_ciphertext: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          daily_sync_enabled?: boolean
+          external_shop_id?: string
+          fulfillment_mode?: string
+          id?: string
+          is_active?: boolean
+          last_sync_at?: string | null
+          last_sync_error?: string | null
+          last_sync_imported?: number
+          owner_id?: string
+          provider?: string
+          shop_name?: string
+          sync_started_at?: string | null
+          token_ciphertext?: string
           updated_at?: string
         }
         Relationships: []
@@ -2099,6 +2791,8 @@ export type Database = {
           display_name: string
           follower_count: number
           is_active: boolean
+          is_customizable: boolean
+          pod_catalogue_mode: string
           shop_slug: string
           socials: Json
           store_type: string
@@ -2122,6 +2816,8 @@ export type Database = {
           display_name: string
           follower_count?: number
           is_active?: boolean
+          is_customizable?: boolean
+          pod_catalogue_mode?: string
           shop_slug: string
           socials?: Json
           store_type?: string
@@ -2145,6 +2841,8 @@ export type Database = {
           display_name?: string
           follower_count?: number
           is_active?: boolean
+          is_customizable?: boolean
+          pod_catalogue_mode?: string
           shop_slug?: string
           socials?: Json
           store_type?: string
@@ -2221,10 +2919,61 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_analytics_overview: {
+        Args: { _from: string; _to: string }
+        Returns: Json
+      }
+      admin_cd_api_key_create: {
+        Args: { _name: string; _owner_id: string }
+        Returns: string
+      }
+      admin_cd_api_key_update: {
+        Args: { _delete?: boolean; _enabled: boolean; _id: string }
+        Returns: undefined
+      }
+      admin_cd_api_keys: {
+        Args: never
+        Returns: {
+          created_at: string
+          enabled: boolean
+          hint: string
+          id: string
+          name: string
+          owner_id: string
+        }[]
+      }
+      admin_secret_status: {
+        Args: { _keys: string[] }
+        Returns: {
+          hint: string
+          is_set: boolean
+          key: string
+        }[]
+      }
+      admin_set_secret: {
+        Args: { _key: string; _value: string }
+        Returns: undefined
+      }
       can_access_during_maintenance: { Args: never; Returns: boolean }
       can_manage_group: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
+      }
+      claim_admin_alert_events: { Args: { _keys: string[] }; Returns: string[] }
+      claim_admin_alerts: {
+        Args: { _job_id: string; _token: string }
+        Returns: boolean
+      }
+      claim_printify_sync: {
+        Args: { _job_id: string; _token: string }
+        Returns: {
+          account_id: string
+          page: number
+        }[]
+      }
+      dispatch_printify_sync: {
+        Args: { _account_id: string; _page?: number }
+        Returns: number
       }
       get_active_home_merchandising_rules: {
         Args: { _tab: string }
@@ -2233,6 +2982,11 @@ export type Database = {
           priority: number
           product_id: string
         }[]
+      }
+      get_live_show_rsvp_count: { Args: { _show_id: string }; Returns: number }
+      get_product_like_state: {
+        Args: { _device_id: string; _product_id: string }
+        Returns: Json
       }
       get_product_reach: {
         Args: { days?: number }
@@ -2261,7 +3015,14 @@ export type Database = {
         Returns: boolean
       }
       is_maintenance_enabled: { Args: never; Returns: boolean }
+      is_secret_setting: { Args: { _key: string }; Returns: boolean }
+      redeem_promo_code: { Args: { _code: string }; Returns: undefined }
       resolve_home_spotlight: { Args: never; Returns: string }
+      run_daily_printify_sync: { Args: never; Returns: undefined }
+      set_product_like: {
+        Args: { _device_id: string; _liked: boolean; _product_id: string }
+        Returns: Json
+      }
       spend_credits: {
         Args: {
           _amount: number

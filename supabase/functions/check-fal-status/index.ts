@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { requireStaff } from "../_shared/caller.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -84,6 +85,9 @@ async function downloadAndStoreVideo(
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
+
   try {
     const FAL_API_KEY = Deno.env.get('FAL_API_KEY') || Deno.env.get('FAL_KEY');
     if (!FAL_API_KEY) throw new Error('FAL_API_KEY not configured');
@@ -101,10 +105,11 @@ serve(async (req) => {
 
     const { data: animatic, error: fetchErr } = await supabase
       .from('animatics')
-      .select('id, status, project_id, scene_id, frame_timings')
+      .select('id, user_id, status, project_id, scene_id, frame_timings')
       .eq('id', animaticId)
       .single();
-    if (fetchErr || !animatic) {
+    // Only the animatic's owner (or an admin) may poll and update it.
+    if (fetchErr || !animatic || (!caller.isAdmin && animatic.user_id !== caller.userId)) {
       return new Response(JSON.stringify({ error: 'Animatic not found' }), {
         status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

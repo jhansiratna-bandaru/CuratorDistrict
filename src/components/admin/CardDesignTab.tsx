@@ -44,16 +44,21 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const CardDesignTab = () => {
   const [cfg, setCfg] = useState<CardConfig>(DEFAULT_CARD_CONFIG);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const qc = useQueryClient();
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("admin_settings")
         .select("value")
         .eq("key", CARD_CONFIG_KEY)
         .maybeSingle();
+      // Never let a failed read show defaults that would overwrite the saved design.
+      if (error) { setLoadError(error.message); return; }
       setCfg(parseCardConfig(data?.value));
+      setLoaded(true);
     })();
   }, []);
 
@@ -88,12 +93,13 @@ const CardDesignTab = () => {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-          <LayoutGrid className="h-4 w-4" /> Product Card Design
+          <LayoutGrid className="h-4 w-4" /> Card design
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
           Choose what appears on product tiles across the site and how they look. These settings apply globally.
         </p>
       </div>
+      {loadError && <p className="admin-alert">Couldn't load the saved design ({loadError}). Reload the page before saving.</p>}
 
       <Section title="What to show on a tile">
         <Toggle label="Brand label / logo" checked={cfg.showBrand} onChange={(v) => set("showBrand", v)} />
@@ -192,7 +198,7 @@ const CardDesignTab = () => {
       </Section>
 
       <div className="flex gap-2">
-        <button onClick={save} disabled={saving}
+        <button onClick={save} disabled={saving || !loaded}
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 disabled:opacity-50">
           <Save className="h-4 w-4" /> {saving ? "Saving…" : "Save design"}
         </button>

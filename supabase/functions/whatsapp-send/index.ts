@@ -1,4 +1,5 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { requireAdmin } from "../_shared/caller.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -10,6 +11,9 @@ const WASENDER_URL = Deno.env.get("WASENDER_API_URL") || "https://wasenderapi.co
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const caller = await requireAdmin(req);
+  if (caller instanceof Response) return caller;
 
   try {
     let apiKey = Deno.env.get("WASENDER_API_KEY") || "";

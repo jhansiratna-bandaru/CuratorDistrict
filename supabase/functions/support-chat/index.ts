@@ -45,9 +45,9 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) return json({ error: "Support chat is not configured." }, 500);
 
-    const trimmed = messages.slice(-20).map((m: any) => ({
+    const trimmed = messages.slice(-10).map((m: any) => ({
       role: m.role === "assistant" ? "assistant" : "user",
-      content: String(m.content || "").slice(0, 4000),
+      content: String(m.content || "").slice(0, 1500),
     }));
 
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/responses", {

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import CuratorAppsTab from "@/components/admin/CuratorAppsTab";
+import { collapsePageViews } from "@/lib/pageViews";
 import {
-  Activity, Eye, Users, Globe, Smartphone, MapPin, Loader2, RefreshCw, Inbox, BarChart3,
+  Activity, Eye, Users, Globe, Smartphone, MapPin, Loader2, RefreshCw, BarChart3,
 } from "lucide-react";
 
 type Range = "today" | "7d" | "30d" | "all";
@@ -16,6 +16,7 @@ interface ViewRow {
   country_code: string | null;
   region: string | null;
   created_at: string;
+  is_heartbeat?: boolean | null;
 }
 
 const RANGES: { id: Range; label: string }[] = [
@@ -126,7 +127,6 @@ const BreakdownList = ({
 };
 
 export default function PageAnalyticsTab() {
-  const [sub, setSub] = useState<"traffic" | "responses">("traffic");
   const [range, setRange] = useState<Range>("7d");
   const [rows, setRows] = useState<ViewRow[]>([]);
   const [live, setLive] = useState(0);
@@ -140,7 +140,7 @@ export default function PageAnalyticsTab() {
     for (let page = 0; page < 30; page++) {
       const { data, error } = await supabase
         .from("page_views")
-        .select("path,page_title,session_id,referrer,device,country_code,region,created_at")
+        .select("path,page_title,session_id,referrer,device,country_code,region,created_at,is_heartbeat")
         .gte("created_at", from)
         .order("created_at", { ascending: false })
         .range(page * PAGE, page * PAGE + PAGE - 1);
@@ -149,7 +149,7 @@ export default function PageAnalyticsTab() {
       all.push(...chunk);
       if (chunk.length < PAGE) break;
     }
-    setRows(all);
+    setRows(collapsePageViews(all));
     setLoading(false);
   };
 
@@ -216,14 +216,14 @@ export default function PageAnalyticsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl md:text-2xl text-foreground">Page Analytics</h2>
+          <h2 className="font-display text-xl md:text-2xl text-foreground">Page analytics</h2>
           <p className="text-xs text-muted-foreground mt-0.5">Live reach across your storefront, landing pages and curator shops.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full bg-green-500/15 text-green-500">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full bg-deal-green/15 text-deal-green">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute h-2 w-2 rounded-full bg-green-500 opacity-75" />
-              <span className="relative rounded-full h-2 w-2 bg-green-500" />
+              <span className="animate-ping absolute h-2 w-2 rounded-full bg-deal-green opacity-75" />
+              <span className="relative rounded-full h-2 w-2 bg-deal-green" />
             </span>
             {live} online now
           </span>
@@ -236,28 +236,7 @@ export default function PageAnalyticsTab() {
         </div>
       </div>
 
-      {/* Sub-tabs */}
-      <div className="flex gap-1.5 border-b border-border">
-        {[
-          { id: "traffic" as const, label: "Traffic", icon: BarChart3 },
-          { id: "responses" as const, label: "Curator Form Responses", icon: Inbox },
-        ].map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setSub(t.id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition ${
-              sub === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <t.icon className="h-3.5 w-3.5" /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      {sub === "responses" ? (
-        <CuratorAppsTab />
-      ) : (
-        <>
+      <>
           <div className="flex flex-wrap gap-1.5">
             {RANGES.map((r) => (
               <button
@@ -281,7 +260,7 @@ export default function PageAnalyticsTab() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard icon={Eye} label="Page views" value={stats.views.toLocaleString()} sub={`${RANGES.find((r) => r.id === range)?.label}`} />
                 <StatCard icon={Users} label="Unique visitors" value={stats.visitors.toLocaleString()} sub={`${stats.viewsPerVisitor} pages / visitor`} />
-                <StatCard icon={Activity} label="Live now" value={live} sub="Active in last 5 min" accent="text-green-500" />
+                <StatCard icon={Activity} label="Live now" value={live} sub="Active in last 5 min" accent="text-deal-green" />
                 <StatCard icon={Eye} label="Today" value={stats.todayViews.toLocaleString()} sub={`${stats.todayVisitors} visitors today`} />
               </div>
 
@@ -337,8 +316,7 @@ export default function PageAnalyticsTab() {
               </div>
             </>
           )}
-        </>
-      )}
+      </>
     </div>
   );
 }

@@ -27,7 +27,7 @@ serve(async (req) => {
     );
 
     const userAgent = req.headers.get('user-agent') || null;
-    await supabase.from('affiliate_clicks').insert({
+    const { error: insertError } = await supabase.from('affiliate_clicks').insert({
       listing_id,
       product_id: product_id || null,
       user_agent: userAgent,
@@ -35,6 +35,7 @@ serve(async (req) => {
       country_code: country_code || null,
       category_name: category_name || null,
     });
+    if (insertError) console.error('Click not recorded:', insertError.message);
 
     const { data: listing } = await supabase
       .from('platform_listings')

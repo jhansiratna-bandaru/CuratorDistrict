@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireAdmin, safePublicUrl } from "../_shared/caller.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -60,8 +61,15 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const caller = await requireAdmin(req);
+  if (caller instanceof Response) return caller;
+
   try {
     const { action, linktree_url } = await req.json();
+    if (linktree_url && !safePublicUrl(linktree_url)) {
+      return new Response(JSON.stringify({ success: false, error: 'Enter a valid public link' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     if (action === 'preview') {
       // Just scrape and return products for preview

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { requireStaff, safeFetch, sanitizeChatHistory } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +23,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 async function fetchImage(url: string): Promise<{ mime: string; b64: string } | null> {
   try {
-    const r = await fetch(url, { headers: { Accept: "image/*,*/*" } });
+    const r = await safeFetch(url, { headers: { Accept: "image/*,*/*" } });
     if (!r.ok) return null;
     const mime = (r.headers.get("content-type") || "image/jpeg").split(";")[0];
     return { mime, b64: bytesToBase64(new Uint8Array(await r.arrayBuffer())) };
@@ -48,6 +49,9 @@ Resolve references like "#2" or "the second one" from the conversation history a
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
+
   try {
     const { provider = "openai", messages = [], product = {}, image_url } = await req.json();
 
@@ -69,7 +73,7 @@ serve(async (req) => {
     }
 
     const productBlock = `PRODUCT DETAILS:\n${JSON.stringify(product).slice(0, 2000)}`;
-    const history = (Array.isArray(messages) ? messages : []).slice(-20);
+    const history = sanitizeChatHistory(messages, 20, 6000);
     let reply = "";
 
     if (provider === "claude") {

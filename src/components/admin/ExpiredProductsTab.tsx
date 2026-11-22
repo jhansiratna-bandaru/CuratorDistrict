@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Clock, RefreshCw, Save, AlertCircle, Package } from "lucide-react";
 
@@ -11,6 +12,7 @@ const KEYS = [
 ];
 
 const ExpiredProductsTab = () => {
+  const queryClient = useQueryClient();
   const [mode, setMode] = useState<"no_discount" | "out_of_stock">("no_discount");
   const [minDiscount, setMinDiscount] = useState("1");
   const [recheckHours, setRecheckHours] = useState("24");
@@ -20,18 +22,21 @@ const ExpiredProductsTab = () => {
   const [expired, setExpired] = useState<any[]>([]);
 
   const loadExpired = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("products")
       .select("id, title, image_url, expired_at, updated_at")
       .eq("is_hidden", true)
+      .not("expired_at", "is", null)
       .order("expired_at", { ascending: false })
       .limit(50);
+    if (error) { toast.error(`Couldn't load expired deals: ${error.message}`); return; }
     setExpired(data || []);
   };
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("admin_settings").select("key, value").in("key", KEYS);
+      const { data, error } = await supabase.from("admin_settings").select("key, value").in("key", KEYS);
+      if (error) toast.error(`Couldn't load expiry settings: ${error.message}`);
       (data || []).forEach((r: any) => {
         if (r.key === "expiry_mode") setMode((r.value || "no_discount") as any);
         if (r.key === "expiry_min_discount") setMinDiscount(r.value || "1");
@@ -47,7 +52,7 @@ const ExpiredProductsTab = () => {
     const rows = [
       { key: "expiry_mode", value: mode },
       { key: "expiry_min_discount", value: String(Number(minDiscount) || 0) },
-      { key: "expiry_recheck_hours", value: String(Number(recheckHours) || 24) },
+      { key: "expiry_recheck_hours", value: Number.isFinite(Number(recheckHours)) && Number(recheckHours) >= 0 ? String(Number(recheckHours)) : "24" },
       { key: "expiry_auto_restore", value: autoRestore ? "true" : "false" },
     ];
     const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
@@ -70,8 +75,10 @@ const ExpiredProductsTab = () => {
   };
 
   const restore = async (id: string) => {
-    await supabase.from("products").update({ is_hidden: false, expired_at: null } as any).eq("id", id);
+    const { error } = await supabase.from("products").update({ is_hidden: false, expired_at: null } as any).eq("id", id);
+    if (error) { toast.error(`Couldn't restore: ${error.message}`); return; }
     toast.success("Product restored");
+    queryClient.invalidateQueries({ queryKey: ["products"] });
     loadExpired();
   };
 
@@ -86,7 +93,7 @@ const ExpiredProductsTab = () => {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Expired Products</h2>
+        <h2 className="text-lg font-semibold text-foreground">Expired deals</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Control when a product is treated as an expired deal and when its price is automatically re-checked.
         </p>

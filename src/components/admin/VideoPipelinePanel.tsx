@@ -3,6 +3,7 @@
 // Omni-Seedance product scenes) → clip storage → stitch → captions →
 // approval → publish to Instagram / TikTok / Facebook.
 import { useState } from "react";
+import SendToStudioButton from "./SendToStudioButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -247,8 +248,8 @@ const VideoPipelinePanel = ({ products, platforms, brief }: Props) => {
   return (
     <div className="bg-card rounded-2xl border border-border p-4 sm:p-5 space-y-4">
       <div className="flex items-center gap-2">
-        <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center">
-          <Wand2 className="h-4 w-4 text-white" />
+        <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
+          <Wand2 className="h-4 w-4 text-primary-foreground" />
         </div>
         <div>
           <h3 className="text-sm font-bold text-foreground">Multi-scene video pipeline</h3>
@@ -264,7 +265,7 @@ const VideoPipelinePanel = ({ products, platforms, brief }: Props) => {
           <span
             key={s}
             className={`text-[10px] px-2 py-1 rounded-full border font-semibold ${
-              i < step ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+ i < step ? "border-deal-green/40 bg-deal-green/10 text-deal-green"
               : i === step ? "border-primary bg-primary/10 text-primary"
               : "border-border bg-background text-muted-foreground"
             }`}
@@ -353,13 +354,14 @@ const VideoPipelinePanel = ({ products, platforms, brief }: Props) => {
           Stitch + captions
         </button>
         <button onClick={approve} disabled={busy || !masterUrl || approved}
-          className="px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
+          className="px-3 py-2 rounded-xl bg-deal-green/15 text-deal-green border border-deal-green/30 text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
           <CheckCircle className="h-3.5 w-3.5" /> {approved ? "Approved" : "Approve"}
         </button>
         <button onClick={publish} disabled={!approved || !platforms.length}
-          className="px-3 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
+          className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
           <Send className="h-3.5 w-3.5" /> Publish
         </button>
+        <SendToStudioButton productId={productId} aspect={aspect} />
       </div>
 
       {statusText && (
@@ -381,13 +383,13 @@ const VideoPipelinePanel = ({ products, platforms, brief }: Props) => {
                   </span>
                   <span className="text-[10px] text-muted-foreground">{getEngine(s.engine).label} · {s.duration}s</span>
                   <span className={`ml-auto text-[10px] font-semibold ${
-                    s.status === "ready" ? "text-emerald-500" : s.status === "failed" ? "text-destructive" : "text-muted-foreground"
+ s.status === "ready" ? "text-deal-green" : s.status === "failed" ? "text-destructive" : "text-muted-foreground"
                   }`}>{s.status}</span>
                 </div>
                 <p className="text-[11px] text-foreground leading-snug line-clamp-2">{s.narration}</p>
                 <p className="text-[10px] text-muted-foreground leading-snug line-clamp-2">{s.visual_prompt}</p>
                 {s.clip_url && (
-                  <video src={s.clip_url} controls className="w-full rounded-lg bg-black mt-1" />
+                  <video src={s.clip_url} controls className="w-full rounded-lg bg-foreground mt-1" />
                 )}
                 {s.status === "failed" && s.message && (
                   <p className="text-[10px] text-destructive">{s.message}</p>
@@ -403,7 +405,7 @@ const VideoPipelinePanel = ({ products, platforms, brief }: Props) => {
           <div className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
             <Play className="h-3 w-3" /> Master video
           </div>
-          <video src={masterUrl} controls className="w-full max-w-xs rounded-xl bg-black border border-border" />
+          <video src={masterUrl} controls className="w-full max-w-xs rounded-xl bg-foreground border border-border" />
         </div>
       )}
     </div>

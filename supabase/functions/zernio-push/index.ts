@@ -312,7 +312,7 @@ Deno.serve(async (req) => {
               method: "POST",
               headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
               body: JSON.stringify({
-                model: "google/gemini-2.5-flash",
+                model: "google/gemini-3.8-flash",
                 messages: [
                   { role: "system", content: `You write social media captions for ${platform}. STRICT RULES: never mention any price, amount, currency, discount, percentage off or savings. Keep the affiliate disclaimer. Do not include any URL or website name other than the Curator District product link provided. Always end with a call-to-action like 'Comment for more info' or 'DM for more info'. Return ONLY the caption text, no preamble.` },
                   { role: "user", content: `Product: ${title}\n${shortDesc ? `Details: ${shortDesc}\n` : ""}Curator District link: ${siteLink}\n\nCurrent caption:\n${current_caption || baseCaption}\n\nInstruction: ${ai_instruction || "Polish and make it more engaging. No prices, no discounts."}\n\nMust include: ${affiliateDisclaimer}\nMust NOT mention prices or discounts.` },
@@ -540,7 +540,7 @@ Deno.serve(async (req) => {
             method: "POST",
             headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
             body: JSON.stringify({
-              model: "google/gemini-2.5-flash",
+              model: "google/gemini-3.8-flash",
               messages: [
                 { role: "system", content: `You write social media captions for ${platform}. STRICT RULES: never mention any price, amount, currency, discount, percentage off or savings. Always include this exact link on its own line: ${link}. Always end with this exact sentence: ${disclaimer}. Include a call-to-action such as 'Comment INFO' or 'DM us'. Return ONLY the caption text, no markdown, no quotes.` },
                 { role: "user", content: `Product: ${title}\n${shortDesc ? `Details: ${shortDesc}\n` : ""}Curator District link: ${link}\n\nInstruction: ${instruction}\n\nMust include the link and this disclaimer: ${disclaimer}\nMust NOT mention prices or discounts.` },

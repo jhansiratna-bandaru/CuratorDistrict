@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireStaff } from "../_shared/caller.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -411,6 +412,9 @@ function isSingleShotRequest(body: any): body is SingleShotBody {
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
+
   try {
     const FAL_API_KEY = Deno.env.get('FAL_API_KEY') || Deno.env.get('FAL_KEY');
     if (!FAL_API_KEY) throw new Error('FAL_API_KEY not configured');
@@ -420,6 +424,22 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     const body = await req.json();
+    if (typeof body.shotId === 'string') body.shotId = body.shotId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+
+    // Project material may only be used by its owner (or an admin).
+    if (body.projectId || body.sceneId) {
+      const deny = () => new Response(JSON.stringify({ error: 'Project not found' }), {
+        status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+      if (!body.projectId) return deny();
+      const { data: owned } = await supabase.from('projects').select('id, user_id').eq('id', body.projectId).maybeSingle();
+      if (!owned || (!caller.isAdmin && owned.user_id !== caller.userId)) return deny();
+      if (body.sceneId) {
+        const { data: sc } = await supabase.from('scenes').select('id').eq('id', body.sceneId).eq('project_id', body.projectId).maybeSingle();
+        if (!sc) return deny();
+      }
+    }
+    const ownerId = caller.userId;
     const rawRequestedEngine: string = (body.engine || 'seedance-2').toString();
     const SEEDANCE_NATIVE_KEYS = new Set(['seedance-2', 'seedance-25']);
     const requestedEngine: string = SEEDANCE_NATIVE_KEYS.has(rawRequestedEngine)
@@ -578,6 +598,7 @@ serve(async (req) => {
       const { data: animatic, error: animaticError } = await supabase
         .from('animatics')
         .insert({
+          user_id: ownerId,
           project_id: projectId || null, scene_id: sceneId || null,
           title: `${activeLabel} Single Shot - Scene ${sceneNumber || '?'}${shotId ? ` Shot ${shotId}` : ''}`,
           status: 'generating',
@@ -750,6 +771,7 @@ serve(async (req) => {
     const { data: animatic, error: animaticError } = await supabase
       .from('animatics')
       .insert({
+        user_id: ownerId,
         project_id: projectId, scene_id: sceneId,
         title: `${engineLabel} Motion Previz - Scene ${sceneNum || '?'}`,
         status: 'generating',

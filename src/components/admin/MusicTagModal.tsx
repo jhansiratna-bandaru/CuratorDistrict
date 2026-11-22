@@ -136,25 +136,25 @@ export default function MusicTagModal({ productId, productTitle, videoUrl, onClo
 
       // 4) Persist on product_ad_videos
       setMuxStep("Saving…");
-      const { data: existing } = await supabase
+      const { data: existing, error: readErr } = await supabase
         .from("product_ad_videos")
         .select("id, video_url, original_video_url")
         .eq("product_id", productId)
         .maybeSingle();
+      if (readErr) throw readErr;
 
       const originalUrl = existing?.original_video_url || existing?.video_url || videoUrl;
 
-      if (existing) {
-        await supabase
-          .from("product_ad_videos")
-          .update({
-            video_url: pub.publicUrl,
-            original_video_url: originalUrl,
-            music_track_id: trackRow!.id,
-            music_audio_url: selected.audio_url,
-          })
-          .eq("id", existing.id);
-      }
+      const patch = {
+        video_url: pub.publicUrl,
+        original_video_url: originalUrl,
+        music_track_id: trackRow!.id,
+        music_audio_url: selected.audio_url,
+      };
+      const { error: saveErr } = existing
+        ? await supabase.from("product_ad_videos").update(patch).eq("id", existing.id)
+        : await supabase.from("product_ad_videos").insert({ product_id: productId, ...patch });
+      if (saveErr) throw saveErr;
 
       toast({ title: "🎵 Music applied to video" });
       onApplied(pub.publicUrl, trackRow);
@@ -169,7 +169,7 @@ export default function MusicTagModal({ productId, productTitle, videoUrl, onClo
 
   const renderRow = (t: Track) => {
     const id = t.id || t.external_id || t.audio_url;
-    const isSelected = selected && (selected.id === t.id || selected.audio_url === t.audio_url);
+    const isSelected = !!selected && (selected.id && t.id ? selected.id === t.id : selected.audio_url === t.audio_url);
     return (
       <div
         key={id}
@@ -195,7 +195,7 @@ export default function MusicTagModal({ productId, productTitle, videoUrl, onClo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-foreground/70 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={onClose}>
       <div className="bg-card rounded-2xl border border-border w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-border">
           <div className="flex items-center gap-2 min-w-0">

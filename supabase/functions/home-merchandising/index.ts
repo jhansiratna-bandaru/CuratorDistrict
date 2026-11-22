@@ -70,14 +70,10 @@ serve(async (req) => {
     const input = await req.json().catch(() => ({}));
     const tab = String(input?.tab || "latest");
     if (!tabs.has(tab)) return json({ error: "Invalid merchandising tab." }, 400);
-    const suppliedWishlistIds = new Set<string>(
-      (Array.isArray(input?.wishlistIds) ? input.wishlistIds : []).filter((id: unknown) => typeof id === "string"),
-    );
-    const preferences = (Array.isArray(input?.preferences) ? input.preferences : [])
-      .filter((value: unknown): value is string => typeof value === "string")
-      .map((value: string) => value.trim().toLowerCase())
-      .filter(Boolean)
-      .slice(0, 20);
+    // Personal signals come only from the verified signed-in user, never from
+    // the request body, so visitors cannot steer what is sent to the AI.
+    const suppliedWishlistIds = new Set<string>();
+    let preferences: string[] = [];
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const authorization = req.headers.get("Authorization");
     if (authorization?.startsWith("Bearer ")) {
@@ -85,6 +81,12 @@ serve(async (req) => {
       if (user) {
         const { data: ownWishlist } = await supabase.from("wishlists").select("product_id").eq("user_id", user.id);
         for (const row of ownWishlist || []) suppliedWishlistIds.add(row.product_id);
+        const raw = (user.user_metadata as any)?.preferences || (user.user_metadata as any)?.interests;
+        preferences = (Array.isArray(raw) ? raw : [])
+          .filter((value: unknown): value is string => typeof value === "string")
+          .map((value: string) => value.trim().toLowerCase().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 20);
       }
     }
 
@@ -175,7 +177,7 @@ serve(async (req) => {
       try {
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: "google/gemini-3.6-flash", messages: [
+          body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: [
              { role: "system", content: `Return ONLY JSON: {"productIds":[string]}. Rank only supplied catalog IDs for the requested editorial tab. Never add IDs or invent catalog facts. Latest favors new, curator-owned, unique and emerging items. Popular uses the supplied real engagement score. Wellness selects wellness/self-care. For You uses supplied taste signals. Looks builds complementary cross-category combinations. Inspired creates a cohesive current visual/lifestyle edit.` },
              { role: "user", content: JSON.stringify({ tab, preferences: preferenceTerms, products: usable.slice(0, 250).map((p: any) => ({ id: p.id, title: p.title, tags: p.tags, category: p.categories?.name, engagementScore: (clickCounts.get(p.id) || 0) * 4 + (wishlistCounts.get(p.id) || 0) * 6 })) }) },
           ], response_format: { type: "json_object" } }),

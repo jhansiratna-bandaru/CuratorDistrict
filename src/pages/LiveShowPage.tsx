@@ -91,11 +91,8 @@ export default function LiveShowPage() {
       const list = (msgs ?? []) as Msg[];
       setMessages(list);
       setNames(await loadProfiles(supabase, list.map((m) => m.user_id)));
-      const { count } = await supabase
-        .from("live_show_rsvps")
-        .select("id", { count: "exact", head: true })
-        .eq("show_id", show.id);
-      setRsvpCount(count ?? 0);
+      const { data: count } = await supabase.rpc("get_live_show_rsvp_count", { _show_id: show.id });
+      setRsvpCount(Number(count ?? 0));
       if (user) {
         const { data: mine } = await supabase
           .from("live_show_rsvps")

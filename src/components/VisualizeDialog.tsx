@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Camera, Upload, Loader2, RefreshCw, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 
 export type VisualizeMode = "tryon" | "room";
 
@@ -42,6 +44,7 @@ export default function VisualizeDialog({ open, onOpenChange, mode, productImage
   const uploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const copy = COPY[mode];
+  const { user } = useAuth();
 
   const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -142,6 +145,14 @@ export default function VisualizeDialog({ open, onOpenChange, mode, productImage
             </button>
           </div>
 
+          {!user ? (
+            <Link
+              to="/login"
+              className="block text-center py-3 bg-foreground text-background text-[10px] uppercase tracking-[0.22em] font-semibold"
+            >
+              Sign in to create your preview
+            </Link>
+          ) : (
           <div className="flex gap-2">
             <button
               onClick={generate}
@@ -170,6 +181,7 @@ export default function VisualizeDialog({ open, onOpenChange, mode, productImage
               </>
             )}
           </div>
+          )}
 
           <p className="text-[10px] text-muted-foreground leading-relaxed">
             Previews are carefully composed approximations — colours, fit and scale may differ from the real product. Your photo is

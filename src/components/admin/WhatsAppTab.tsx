@@ -93,7 +93,7 @@ const WhatsAppTab = () => {
         .maybeSingle();
       const url = await renderWhatsAppTemplateImage(cfg, {
         title: (prod as any)?.title || "Ceramic Pour-Over Coffee Set",
-        link: `https://www.curatordistrict.com/product/${(prod as any)?.id || ""}`,
+        link: (prod as any)?.id ? `${window.location.origin}/product/${(prod as any).id}` : `${window.location.origin}/product/sample`,
         imageUrl: (prod as any)?.image_url,
       });
       if (!url) throw new Error("Could not render preview");
@@ -135,7 +135,7 @@ const WhatsAppTab = () => {
     <div className="max-w-3xl space-y-5">
       <div>
         <h2 className="text-xl md:text-2xl font-bold text-foreground flex items-center gap-2">
-          <MessageCircle className="h-5 w-5 text-green-600" /> WhatsApp Integration
+          <MessageCircle className="h-5 w-5 text-deal-green" /> WhatsApp
         </h2>
         <p className="text-xs text-muted-foreground mt-1">
           Sends product posts to WhatsApp through the WaSender API when WhatsApp is enabled in Post Settings.
@@ -224,7 +224,7 @@ const WhatsAppTab = () => {
               <button
                 onClick={generateTemplate}
                 disabled={generating}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs font-bold disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
               >
                 {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                 Create

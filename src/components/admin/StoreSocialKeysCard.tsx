@@ -138,7 +138,7 @@ const StoreSocialKeysCard = () => {
 
           <div className="text-xs">
             {current?.has_key ? (
-              <span className="inline-flex items-center gap-1.5 text-green-600 font-medium">
+              <span className="inline-flex items-center gap-1.5 text-deal-green font-medium">
                 <Check className="h-3.5 w-3.5" /> Connected ({current.masked})
               </span>
             ) : (

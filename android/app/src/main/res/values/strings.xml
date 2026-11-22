@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Curator District</string>
+    <string name="title_activity_main">Curator District</string>
+    <string name="package_name">app.lovable.d7502dcbe44842a298644f5b5865362d</string>
+    <string name="custom_url_scheme">app.lovable.d7502dcbe44842a298644f5b5865362d</string>
+</resources>

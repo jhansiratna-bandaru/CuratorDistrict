@@ -5,6 +5,8 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { Link, useLocation } from "react-router-dom";
 import { Loader2, Upload, X } from "lucide-react";
 
 interface Props {
@@ -21,6 +23,8 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const CustomDesignUploader = ({ productImage, note, artworkUrl, customText, onArtwork, onText }: Props) => {
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
+  const { user } = useAuth();
+  const location = useLocation();
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -72,16 +76,25 @@ const CustomDesignUploader = ({ productImage, note, artworkUrl, customText, onAr
         </div>
 
         <div className="flex-1 space-y-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary">
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {artworkUrl ? "Replace design" : "Upload design"}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              hidden
-              onChange={(e) => upload(e.target.files?.[0])}
-            />
-          </label>
+          {user ? (
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary">
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {artworkUrl ? "Replace design" : "Upload design"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={(e) => upload(e.target.files?.[0])}
+              />
+            </label>
+          ) : (
+            <Link
+              to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary"
+            >
+              <Upload className="h-4 w-4" /> Sign in to upload your design
+            </Link>
+          )}
           {artworkUrl && (
             <button
               onClick={() => onArtwork(null)}

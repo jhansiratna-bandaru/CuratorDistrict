@@ -214,7 +214,7 @@ const OwnProductTab = ({ ownerId }: Props) => {
           <Package className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Add Own Product</h2>
+          <h2 className="text-lg font-semibold text-foreground">Own-store products</h2>
           <p className="text-sm text-muted-foreground">
             Products you sell and ship yourself — no Amazon link. Buyers check out on-site, delivery charges come
             from your zones and orders land in the Orders page.

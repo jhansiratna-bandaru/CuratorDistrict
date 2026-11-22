@@ -4,6 +4,7 @@ import { enforceMaintenance } from '../_shared/maintenance.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  return new Response(JSON.stringify({ error: 'Razorpay checkout has been retired. Please use Stripe checkout.' }), { status: 410, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   const restricted = await enforceMaintenance(req);
   if (restricted) return restricted;
 

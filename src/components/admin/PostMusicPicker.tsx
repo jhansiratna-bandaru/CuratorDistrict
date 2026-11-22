@@ -94,7 +94,7 @@ export default function PostMusicPicker({ selected, onSelect, onClose }: Props) 
 
   const renderRow = (t: PostTrack) => {
     const id = t.id || t.external_id || t.audio_url;
-    const isSelected = !!selected && (selected.id === t.id || selected.audio_url === t.audio_url);
+    const isSelected = !!selected && (selected.id && t.id ? selected.id === t.id : selected.audio_url === t.audio_url);
     return (
       <div
         key={id}
@@ -121,7 +121,7 @@ export default function PostMusicPicker({ selected, onSelect, onClose }: Props) 
 
   return (
     <div
-      className="fixed inset-0 z-[75] bg-black/70 flex items-end sm:items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-[75] bg-foreground/70 flex items-end sm:items-center justify-center p-2 sm:p-4"
       onClick={onClose}
     >
       <div

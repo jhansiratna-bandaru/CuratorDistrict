@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadSecretStatus, saveSecret } from "@/lib/secretSettings";
 import { useToast } from "@/hooks/use-toast";
 import {
   CheckCircle, AlertCircle, Loader2, ExternalLink, KeyRound,
   Film, Sparkles, Music, Upload, Trash2, Play, Pause, Image as ImageIcon,
 } from "lucide-react";
-import PrintifySection from "@/components/admin/PrintifySection";
 
 const IntegrationsTab = () => {
   const { toast } = useToast();
@@ -37,7 +37,7 @@ const IntegrationsTab = () => {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-primary" /> Integrations
+          <Sparkles className="h-5 w-5 text-primary" /> AI & video providers
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
           Built-in creative services power Reels, Stories and product enhancements.
@@ -48,7 +48,7 @@ const IntegrationsTab = () => {
       <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+            <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
               <Film className="h-5 w-5 text-primary-foreground" />
             </div>
             <div>
@@ -56,7 +56,7 @@ const IntegrationsTab = () => {
               <div className="text-xs text-muted-foreground">9:16 image-to-video reels & stories • cinematic Seedance service</div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-green-500/15 text-green-500">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-deal-green/15 text-deal-green">
             <CheckCircle className="h-3 w-3" /> Managed
           </span>
         </div>
@@ -69,7 +69,7 @@ const IntegrationsTab = () => {
         </div>
 
         {status !== "idle" && (
-          <div className={`text-xs flex items-center gap-2 ${status === "ok" ? "text-green-500" : "text-destructive"}`}>
+          <div className={`text-xs flex items-center gap-2 ${status === "ok" ? "text-deal-green" : "text-destructive"}`}>
             {status === "ok" ? <CheckCircle className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
             {statusMsg}
           </div>
@@ -94,7 +94,6 @@ const IntegrationsTab = () => {
       <OpenAiSection />
 
       {/* Printify print-on-demand */}
-      <PrintifySection />
 
 
       {/* Pixabay + Music Library */}
@@ -119,10 +118,10 @@ function HeyGenSection() {
       const { data } = await supabase
         .from("admin_settings")
         .select("key, value")
-        .in("key", ["heygen_api_key", "heygen_avatar_id", "heygen_voice_id"]);
+        .in("key", ["heygen_avatar_id", "heygen_voice_id"]);
       const get = (k: string) => data?.find((r: any) => r.key === k)?.value;
-      const k = get("heygen_api_key");
-      if (k) { setHas(true); setApiKey("••••••••" + String(k).slice(-4)); }
+      const st = (await loadSecretStatus(["heygen_api_key"])).heygen_api_key;
+      if (st.isSet) { setHas(true); setApiKey(st.hint || "••••"); }
       setAvatarId(get("heygen_avatar_id") || "");
       setVoiceId(get("heygen_voice_id") || "");
     })();
@@ -135,9 +134,9 @@ function HeyGenSection() {
         { key: "heygen_avatar_id", value: avatarId.trim() },
         { key: "heygen_voice_id", value: voiceId.trim() },
       ];
-      if (apiKey && !apiKey.startsWith("••")) rows.push({ key: "heygen_api_key", value: apiKey.trim() });
       const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
       if (error) throw error;
+      if (apiKey && !apiKey.startsWith("••")) await saveSecret("heygen_api_key", apiKey);
       if (apiKey && !apiKey.startsWith("••")) { setHas(true); setApiKey("••••••••" + apiKey.trim().slice(-4)); }
       toast({ title: "✅ HeyGen settings saved" });
     } catch (e: any) {
@@ -153,8 +152,8 @@ function HeyGenSection() {
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center">
-            <Film className="h-5 w-5 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
+            <Film className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
             <div className="font-semibold text-foreground">HeyGen — talking avatar</div>
@@ -162,7 +161,7 @@ function HeyGenSection() {
           </div>
         </div>
         <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ${
-          ready ? "bg-green-500/15 text-green-500" : "bg-secondary text-muted-foreground"
+ ready ? "bg-deal-green/15 text-deal-green" : "bg-secondary text-muted-foreground"
         }`}>
           {ready ? <CheckCircle className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
           {ready ? "Connected" : "Not connected"}
@@ -231,10 +230,10 @@ function OmniSection() {
       const { data } = await supabase
         .from("admin_settings")
         .select("key, value")
-        .in("key", ["google_omni_api_key", "google_omni_model"]);
+        .in("key", ["google_omni_model"]);
       const get = (k: string) => data?.find((r: any) => r.key === k)?.value;
-      const k = get("google_omni_api_key");
-      if (k) { setHas(true); setApiKey("••••••••" + String(k).slice(-4)); }
+      const st = (await loadSecretStatus(["google_omni_api_key"])).google_omni_api_key;
+      if (st.isSet) { setHas(true); setApiKey(st.hint || "••••"); }
       if (get("google_omni_model")) setModel(String(get("google_omni_model")));
     })();
   }, []);
@@ -245,9 +244,9 @@ function OmniSection() {
       const rows: { key: string; value: string }[] = [
         { key: "google_omni_model", value: model.trim() || "google/veo-3.1-lite" },
       ];
-      if (apiKey && !apiKey.startsWith("••")) rows.push({ key: "google_omni_api_key", value: apiKey.trim() });
       const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
       if (error) throw error;
+      if (apiKey && !apiKey.startsWith("••")) await saveSecret("google_omni_api_key", apiKey);
       if (apiKey && !apiKey.startsWith("••")) { setHas(true); setApiKey("••••••••" + apiKey.trim().slice(-4)); }
       toast({ title: "✅ Google Omni settings saved" });
     } catch (e: any) {
@@ -261,15 +260,15 @@ function OmniSection() {
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center">
-            <Sparkles className="h-5 w-5 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
+            <Sparkles className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
             <div className="font-semibold text-foreground">Google Omni — product & lifestyle scenes</div>
             <div className="text-xs text-muted-foreground">Gemini / Veo cinematic scenes with audio</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-green-500/15 text-green-500">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-deal-green/15 text-deal-green">
           <CheckCircle className="h-3 w-3" /> {has ? "Own key" : "Managed"}
         </span>
       </div>
@@ -334,10 +333,10 @@ function OpenAiSection() {
       const { data } = await supabase
         .from("admin_settings")
         .select("key, value")
-        .in("key", ["openai_api_key", "openai_image_model"]);
-      const k = data?.find((r: any) => r.key === "openai_api_key")?.value;
+        .in("key", ["openai_image_model"]);
+      const st = (await loadSecretStatus(["openai_api_key"])).openai_api_key;
       const m = data?.find((r: any) => r.key === "openai_image_model")?.value;
-      if (k) { setHas(true); setKey("••••••••" + String(k).slice(-4)); }
+      if (st.isSet) { setHas(true); setKey(st.hint || "••••"); }
       if (m) setModel(String(m));
     })();
   }, []);
@@ -346,9 +345,9 @@ function OpenAiSection() {
     setSaving(true);
     try {
       const rows: { key: string; value: string }[] = [{ key: "openai_image_model", value: model.trim() || "gpt-image-1" }];
-      if (key && !key.startsWith("••")) rows.push({ key: "openai_api_key", value: key.trim() });
       const { error } = await supabase.from("admin_settings").upsert(rows, { onConflict: "key" });
       if (error) throw error;
+      if (key && !key.startsWith("••")) await saveSecret("openai_api_key", key);
       if (key && !key.startsWith("••")) { setHas(true); setKey("••••••••" + key.trim().slice(-4)); }
       toast({ title: "✅ OpenAI settings saved" });
     } catch (e: any) {
@@ -362,16 +361,16 @@ function OpenAiSection() {
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center">
-            <ImageIcon className="h-5 w-5 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
+            <ImageIcon className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
             <div className="font-semibold text-foreground">OpenAI — ChatGPT image service</div>
-            <div className="text-xs text-muted-foreground">Alternative service for posters & carousels</div>
+            <div className="text-xs text-muted-foreground">Alternative service for posters & carousels. The same key powers ChatGPT in the post AI chat.</div>
           </div>
         </div>
         <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ${
-          has ? "bg-green-500/15 text-green-500" : "bg-secondary text-muted-foreground"
+ has ? "bg-deal-green/15 text-deal-green" : "bg-secondary text-muted-foreground"
         }`}>
           {has ? <CheckCircle className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
           {has ? "Connected" : "Not connected"}
@@ -443,14 +442,10 @@ function MusicSection() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase
-        .from("admin_settings")
-        .select("value")
-        .eq("key", "pixabay_api_key")
-        .maybeSingle();
-      if (data?.value) {
+      const st = (await loadSecretStatus(["pixabay_api_key"]).catch(() => ({} as any))).pixabay_api_key;
+      if (st?.isSet) {
         setHasPixabay(true);
-        setPixabayKey("••••••••" + String(data.value).slice(-4));
+        setPixabayKey(st.hint || "••••");
       }
       const { data: t } = await supabase
         .from("music_tracks")
@@ -466,10 +461,7 @@ function MusicSection() {
     if (!pixabayKey || pixabayKey.startsWith("••")) return;
     setSavingKey(true);
     try {
-      const { error } = await supabase
-        .from("admin_settings")
-        .upsert([{ key: "pixabay_api_key", value: pixabayKey.trim() }], { onConflict: "key" });
-      if (error) throw error;
+      await saveSecret("pixabay_api_key", pixabayKey);
       setHasPixabay(true);
       setPixabayKey("••••••••" + pixabayKey.trim().slice(-4));
       toast({ title: "✅ Pixabay key saved" });
@@ -542,10 +534,11 @@ function MusicSection() {
   const deleteTrack = async (t: any) => {
     if (!confirm(`Delete "${t.title}"?`)) return;
     try {
+      const { error } = await supabase.from("music_tracks").delete().eq("id", t.id);
+      if (error) throw error;
       const url: string = t.audio_url || "";
       const i = url.indexOf("/music-library/");
       if (i > -1) await supabase.storage.from("music-library").remove([url.slice(i + "/music-library/".length)]);
-      await supabase.from("music_tracks").delete().eq("id", t.id);
       setTracks((prev) => prev.filter((x) => x.id !== t.id));
       toast({ title: "Deleted" });
     } catch (e: any) {
@@ -556,8 +549,8 @@ function MusicSection() {
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
-          <Music className="h-5 w-5 text-white" />
+        <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center">
+          <Music className="h-5 w-5 text-primary-foreground" />
         </div>
         <div>
           <div className="font-semibold text-foreground">Music library</div>
@@ -573,7 +566,7 @@ function MusicSection() {
             <div className="font-semibold text-sm text-foreground">Pixabay (free royalty-free music)</div>
           </div>
           <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-1 rounded-full ${
-            hasPixabay ? "bg-green-500/15 text-green-500" : "bg-background text-muted-foreground"
+ hasPixabay ? "bg-deal-green/15 text-deal-green" : "bg-background text-muted-foreground"
           }`}>
             {hasPixabay ? <CheckCircle className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
             {hasPixabay ? "Connected" : "Not set"}

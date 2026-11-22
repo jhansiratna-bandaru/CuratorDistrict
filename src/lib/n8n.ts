@@ -18,11 +18,12 @@ export interface N8nWorkflow {
 export const N8N_KEY = "n8n_workflows";
 
 export async function loadN8nWorkflows(): Promise<N8nWorkflow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("admin_settings")
     .select("value")
     .eq("key", N8N_KEY)
     .maybeSingle();
+  if (error) throw error;
   if (!data?.value) return [];
   try {
     const parsed = JSON.parse(data.value);
@@ -65,7 +66,8 @@ async function buildPayload(productId?: string) {
 export async function triggerN8nWorkflow(wf: N8nWorkflow, productId?: string) {
   let extra: any = {};
   if (wf.extra?.trim()) {
-    try { extra = JSON.parse(wf.extra); } catch { /* ignore bad JSON */ }
+    try { extra = JSON.parse(wf.extra); } catch { throw new Error(`"${wf.name}": Extra JSON isn't valid JSON. Fix it in n8n automation.`); }
+    if (!extra || typeof extra !== "object" || Array.isArray(extra)) throw new Error(`"${wf.name}": Extra JSON must be an object like {"key": "value"}.`);
   }
   const payload = { ...(await buildPayload(productId)), ...extra, workflow: wf.name, event: wf.event };
   const { data, error } = await supabase.functions.invoke("n8n-trigger", {
@@ -78,7 +80,7 @@ export async function triggerN8nWorkflow(wf: N8nWorkflow, productId?: string) {
 
 /** Fire every enabled auto workflow bound to an event. */
 export async function runN8nWorkflows(event: N8nEvent, productId?: string) {
-  const list = await loadN8nWorkflows();
+  const list = await loadN8nWorkflows().catch((e) => { console.warn("n8n workflows not loaded", e); return [] as N8nWorkflow[]; });
   const matches = list.filter((w) => w.enabled && w.mode === "auto" && w.event === event);
   await Promise.allSettled(matches.map((w) => triggerN8nWorkflow(w, productId)));
   return matches.length;

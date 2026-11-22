@@ -1,3 +1,4 @@
+import "@/styles/reference-ui.css";
 import BrandHeader from "@/components/BrandHeader";
 import SideMenu from "@/components/SideMenu";
 import HeroSection from "@/components/HeroSection";
@@ -15,7 +16,7 @@ import { Link } from "react-router-dom";
 
 const Index = () => {
   return (
-    <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+    <div className="home-reference min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
       <SideMenu />
       <BrandHeader />
       <main className="flex-1">

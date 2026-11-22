@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Curator District — Product Importer",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "In-page Amazon sidebar to import products into your Curator District shop with AI rewrite, image enhance, Pinterest/IG social studio, and bulk mode. Works for admins and sub-admin curators.",
   "permissions": ["activeTab", "storage", "tabs", "scripting"],
   "host_permissions": [

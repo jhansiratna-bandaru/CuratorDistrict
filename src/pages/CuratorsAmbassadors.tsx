@@ -5,6 +5,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import BrandHeader from "@/components/BrandHeader";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import Footer from "@/components/Footer";
 
 const schema = z.object({
@@ -56,7 +57,7 @@ export default function CuratorsAmbassadors() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <BrandHeader />
+      <BrandHeader /><MobileBottomNav />
       <main className="flex-1 container mx-auto px-5 md:px-10 py-12 md:py-20 max-w-5xl">
         <Link to="/curators" className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground hover:text-foreground mb-8">
           <ArrowLeft className="h-3.5 w-3.5" /> Back

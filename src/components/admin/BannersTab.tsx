@@ -122,7 +122,7 @@ const BannersTab = () => {
     toast({ title: "Banner updated" });
     setEditingId(null);
     await load();
-    queryClient.invalidateQueries({ queryKey: ["banners", "active"] });
+    queryClient.invalidateQueries({ queryKey: ["banners"] });
   };
 
   const load = async () => {
@@ -232,7 +232,7 @@ const BannersTab = () => {
 
       if (fileRef.current) fileRef.current.value = "";
       await load();
-      queryClient.invalidateQueries({ queryKey: ["banners", "active"] });
+      queryClient.invalidateQueries({ queryKey: ["banners"] });
     } catch (err: any) {
       toast({ title: "Save failed", description: err.message, variant: "destructive" });
     } finally {
@@ -247,43 +247,43 @@ const BannersTab = () => {
       return;
     }
     await load();
-    queryClient.invalidateQueries({ queryKey: ["banners", "active"] });
+    queryClient.invalidateQueries({ queryKey: ["banners"] });
   };
 
   const move = async (b: Banner, dir: -1 | 1) => {
     const idx = banners.findIndex((x) => x.id === b.id);
     const swap = banners[idx + dir];
     if (!swap) return;
-    await Promise.all([
+    const results = await Promise.all([
       supabase.from("banners").update({ display_order: swap.display_order }).eq("id", b.id),
       supabase.from("banners").update({ display_order: b.display_order }).eq("id", swap.id),
     ]);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) toast({ title: "Couldn't reorder", description: failed.error.message, variant: "destructive" });
     await load();
-    queryClient.invalidateQueries({ queryKey: ["banners", "active"] });
+    queryClient.invalidateQueries({ queryKey: ["banners"] });
   };
 
   const remove = async (b: Banner) => {
     if (!confirm(`Delete banner "${b.title}"?`)) return;
-    // Best-effort storage cleanup
-    try {
-      const stored = b.image_url || b.media_url;
-      if (stored) {
-        const url = new URL(stored);
-        const parts = url.pathname.split("/banners/");
-        const path = parts[1];
-        if (path) await supabase.storage.from("banners").remove([path]);
-      }
-    } catch {
-      /* ignore */
-    }
     const { error } = await supabase.from("banners").delete().eq("id", b.id);
     if (error) {
       toast({ title: "Delete failed", description: error.message, variant: "destructive" });
       return;
     }
+    // Remove the stored file only after the banner itself is gone.
+    try {
+      const stored = b.image_url || b.media_url;
+      if (stored) {
+        const path = new URL(stored).pathname.split("/banners/")[1];
+        if (path) await supabase.storage.from("banners").remove([path]);
+      }
+    } catch {
+      /* file cleanup is best-effort */
+    }
     toast({ title: "Banner deleted" });
     await load();
-    queryClient.invalidateQueries({ queryKey: ["banners", "active"] });
+    queryClient.invalidateQueries({ queryKey: ["banners"] });
   };
 
   const tabs: { id: Mode; label: string; icon: any }[] = [
@@ -298,7 +298,7 @@ const BannersTab = () => {
     <div>
       <div className="flex items-center gap-2 mb-6">
         <ImageIcon className="h-6 w-6 text-primary" />
-        <h2 className="text-2xl font-bold text-foreground">Banners & Ads</h2>
+        <h2 className="text-2xl font-bold text-foreground">Banners</h2>
       </div>
       <p className="text-sm text-muted-foreground mb-6">
         Promotional images, videos, or Instagram reels shown on the landing page.
@@ -568,7 +568,7 @@ const BannersTab = () => {
                   <>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-foreground text-sm truncate">{b.title}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.is_active ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground"}`}>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.is_active ? "bg-deal-green/15 text-deal-green" : "bg-muted text-muted-foreground"}`}>
                         {b.is_active ? "ACTIVE" : "HIDDEN"}
                       </span>
                       <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary">{b.media_type}</span>

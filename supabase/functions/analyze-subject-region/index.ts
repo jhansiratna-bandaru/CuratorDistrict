@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { aiGatewayMessage } from "../_shared/ai-gateway-error.ts";
 import { aiFetch } from "../_shared/ai-fetch.ts";
+import { requireStaff } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,6 +17,9 @@ const json = (b: unknown, status = 200) =>
 // bounding box plus a locking description used by the spatial camera edit.
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
 
   try {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -42,7 +46,7 @@ bbox values are normalised 0-1 relative to the full image (x,y = top-left corner
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3.8-flash",
         messages: [
           { role: "system", content: system },
           {

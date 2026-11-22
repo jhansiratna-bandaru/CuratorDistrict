@@ -115,7 +115,7 @@ export default function VideoEditModal({ productId, productTitle, videoUrl, onCl
 
         <div className="p-4 space-y-4">
           {/* Preview */}
-          <div className="relative w-full max-w-[280px] mx-auto aspect-[9/16] rounded-xl overflow-hidden bg-black">
+          <div className="relative w-full max-w-[280px] mx-auto aspect-[9/16] rounded-xl overflow-hidden bg-foreground">
             <video
               ref={videoRef}
               src={videoUrl}

@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireStaff, safeFetch } from "../_shared/caller.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -148,7 +149,7 @@ const addRegexPriceCandidates = (
 
 const resolveFinalUrl = async (url: string) => {
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       method: 'GET',
       redirect: 'follow',
       headers: {
@@ -334,6 +335,9 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
 
   try {
     const { url } = await req.json();

@@ -106,7 +106,7 @@ const AiPostSettingsTab = () => {
     <div className="max-w-3xl space-y-5">
       <div>
         <h2 className="text-xl md:text-2xl font-bold text-foreground flex items-center gap-2">
-          <Megaphone className="h-5 w-5 text-primary" /> Post Settings
+          <Megaphone className="h-5 w-5 text-primary" /> Post settings
         </h2>
         <p className="text-xs text-muted-foreground mt-1">
           Everything here controls the <strong>Post &amp; Publish</strong> button on the Products page.

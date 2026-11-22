@@ -23,10 +23,11 @@ export default function SubUserAccessTab() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("subadmin_profiles")
       .select("user_id, display_name, shop_slug, store_type, allowed_pages, is_active")
       .order("display_name");
+    if (error) { toast({ title: "Couldn't load shops", description: error.message, variant: "destructive" }); setLoading(false); return; }
     const list = ((data as any) ?? []) as Row[];
     setRows(list);
     setDraft(Object.fromEntries(list.map((r) => [r.user_id, r.allowed_pages ?? []])));
@@ -57,7 +58,9 @@ export default function SubUserAccessTab() {
     setSavingId(null);
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Access updated", description: `${r.display_name} now sees ${pages.length} pages.` });
-    load();
+    // Keep unsaved changes for other shops; only refresh the saved one.
+    setRows((list) => list.map((x) => (x.user_id === r.user_id ? { ...x, allowed_pages: pages } : x)));
+    setDraft((d) => ({ ...d, [r.user_id]: pages }));
   };
 
   const dirty = (r: Row) => {
@@ -75,12 +78,12 @@ export default function SubUserAccessTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> Sub-User Access</h2>
+        <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> Shop access</h2>
         <p className="text-sm text-muted-foreground">Pick a store, then choose exactly which pages that curator sees in their dashboard.</p>
       </div>
 
       {rows.length === 0 ? (
-        <div className="bg-card border border-border rounded-2xl p-6 text-sm text-muted-foreground">No sub-users yet. Create one from the Sub-Admins page.</div>
+        <div className="bg-card border border-border rounded-2xl p-6 text-sm text-muted-foreground">No sub-users yet. Create one from the Shops page.</div>
       ) : (
         <div className="bg-card border border-border rounded-2xl p-4 md:p-5 space-y-4">
           <div>

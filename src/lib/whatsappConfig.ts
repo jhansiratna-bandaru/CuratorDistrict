@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { loadSecretStatus, saveSecret } from "@/lib/secretSettings";
 
 export const WHATSAPP_CONFIG_KEY = "whatsapp_config";
 
@@ -63,19 +64,14 @@ export const parseRecipients = (raw: string) =>
 
 export const WASENDER_KEY_SETTING = "wasender_api_key";
 
-/** Loads the stored WaSender API key (admin-only readable setting). */
+/** Returns the masked hint (e.g. "••••1234") of the saved WaSender key, or "". The full key stays on the server. */
 export async function loadWaSenderKey(): Promise<string> {
-  const { data } = await supabase
-    .from("admin_settings")
-    .select("value")
-    .eq("key", WASENDER_KEY_SETTING)
-    .maybeSingle();
-  return (data?.value as string) || "";
+  const st = (await loadSecretStatus([WASENDER_KEY_SETTING]))[WASENDER_KEY_SETTING];
+  return st?.isSet ? st.hint || "••••" : "";
 }
 
+/** Saves a newly typed key; a masked hint (unchanged field) is left alone. */
 export async function saveWaSenderKey(key: string) {
-  const { error } = await supabase
-    .from("admin_settings")
-    .upsert({ key: WASENDER_KEY_SETTING, value: key.trim() }, { onConflict: "key" });
-  if (error) throw error;
+  if (key.trim().startsWith("••")) return;
+  await saveSecret(WASENDER_KEY_SETTING, key);
 }

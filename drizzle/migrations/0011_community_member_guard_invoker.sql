@@ -1,0 +1,1 @@
+ALTER FUNCTION public.guard_community_member_insert() SECURITY INVOKER;

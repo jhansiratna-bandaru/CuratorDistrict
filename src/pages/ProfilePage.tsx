@@ -5,13 +5,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCategories } from "@/hooks/useData";
 import { useToast } from "@/hooks/use-toast";
 import BrandHeader from "@/components/BrandHeader";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import SideMenu from "@/components/SideMenu";
-import { Loader2, Save, User, Heart, LogOut, Mail, Bell } from "lucide-react";
+import { Loader2, Save, User, Heart, LogOut, Mail, Bell, LayoutDashboard } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useDashboardLinks } from "@/hooks/useDashboardLinks";
 
 const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD", "JPY", "AED"];
 
 const ProfilePage = () => {
   const { user, loading, signOut } = useAuth();
+  const dashboards = useDashboardLinks();
   const { data: categories } = useCategories();
   const { toast } = useToast();
 
@@ -85,7 +89,7 @@ const ProfilePage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <><SideMenu /><BrandHeader /></>
+      <><SideMenu /><BrandHeader /><MobileBottomNav /></>
       <div className="container mx-auto px-4 py-6 md:py-10 max-w-3xl">
         <div className="bg-card rounded-3xl border border-border shadow-card p-5 md:p-8">
           {/* Header */}
@@ -112,6 +116,16 @@ const ProfilePage = () => {
               <Heart className="h-3.5 w-3.5 fill-rose-500" /> {wishlistCount} saved
             </Link>
           </div>
+
+          {dashboards.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-5">
+              {dashboards.map(dashboard => (
+                <Button key={dashboard.to} asChild variant="outline">
+                  <Link to={dashboard.to}><LayoutDashboard />{dashboard.label}</Link>
+                </Button>
+              ))}
+            </div>
+          )}
 
           {loadingProfile ? (
             <div className="py-10 flex items-center justify-center text-muted-foreground gap-2">

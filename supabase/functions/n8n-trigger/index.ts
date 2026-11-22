@@ -1,7 +1,11 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { requireAdmin, safeFetch } from "../_shared/caller.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const caller = await requireAdmin(req);
+  if (caller instanceof Response) return caller;
 
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -18,7 +22,7 @@ Deno.serve(async (req) => {
 
     const payload = body?.payload && typeof body.payload === "object" ? body.payload : {};
 
-    const res = await fetch(webhookUrl, {
+    const res = await safeFetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

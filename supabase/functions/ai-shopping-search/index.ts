@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { identifyCaller, sanitizeChatHistory } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,10 +18,18 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { query, history } = await req.json();
-    if (!query || typeof query !== "string" || query.trim().length < 2) {
+    const body = await req.json().catch(() => ({}));
+    const rawQuery = typeof body?.query === "string" ? body.query.trim() : "";
+    if (rawQuery.length < 2) {
       return json({ error: "Please describe what you're shopping for." }, 400);
     }
+    const caller = await identifyCaller(req);
+    const signedIn = caller.internal || Boolean(caller.userId);
+    // Visitors get shorter queries and no conversation history; their results
+    // are cached per query so repeat searches never re-spend AI credits.
+    const query = rawQuery.slice(0, signedIn ? 500 : 160);
+    const history = signedIn ? sanitizeChatHistory(body?.history, 6, 2000) : [];
+    const cacheKey = history.length ? null : `v1:${query.toLowerCase().replace(/\s+/g, " ")}`;
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) return json({ error: "AI is not configured." }, 500);
@@ -29,6 +38,15 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    if (cacheKey) {
+      const { data: hit } = await supabase
+        .from("ai_search_cache")
+        .select("response, created_at")
+        .eq("cache_key", cacheKey)
+        .maybeSingle();
+      if (hit && Date.now() - new Date(hit.created_at).getTime() < 6 * 60 * 60 * 1000) return json(hit.response);
+    }
 
     // --- Load a compact catalog snapshot -------------------------------------
     const [{ data: products }, { data: collections }, { data: links }, { data: shops }] =
@@ -113,11 +131,7 @@ ${compactProducts
   .join("\n") || "(none)"}`;
 
     const messages: any[] = [{ role: "system", content: sys }];
-    for (const h of (Array.isArray(history) ? history : []).slice(-6)) {
-      if (h?.role && h?.content) {
-        messages.push({ role: h.role === "assistant" ? "assistant" : "user", content: String(h.content).slice(0, 2000) });
-      }
-    }
+    for (const h of history) messages.push(h);
     messages.push({ role: "user", content: catalogMsg });
 
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -127,7 +141,7 @@ ${compactProducts
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3.6-flash",
+        model: "google/gemini-3.8-flash",
         messages,
         response_format: { type: "json_object" },
       }),
@@ -195,7 +209,7 @@ ${compactProducts
         };
       });
 
-    return json({
+    const result = {
       intro: String(parsed.intro || "").slice(0, 600),
       budgetNote: String(parsed.budgetNote || "").slice(0, 300),
       collections: recCollections,
@@ -203,9 +217,13 @@ ${compactProducts
       followUps: (Array.isArray(parsed.followUps) ? parsed.followUps : [])
         .slice(0, 3)
         .map((f: any) => String(f).slice(0, 90)),
-    });
+    };
+    if (cacheKey && (plan.length || recCollections.length)) {
+      await supabase.from("ai_search_cache").upsert({ cache_key: cacheKey, response: result, created_at: new Date().toISOString() });
+    }
+    return json(result);
   } catch (e) {
     console.error(e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+    return json({ error: "AI search failed." }, 500);
   }
 });

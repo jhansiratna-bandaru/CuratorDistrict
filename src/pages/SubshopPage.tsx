@@ -4,6 +4,7 @@ import { useSubadminBySlug, useSubadminProducts } from "@/hooks/useSubadmin";
 import { processProduct } from "@/lib/productHelpers";
 import CollectionProductGrid from "@/components/CollectionProductGrid";
 import BrandHeader from "@/components/BrandHeader";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import SideMenu from "@/components/SideMenu";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
@@ -179,7 +180,7 @@ export default function SubshopPage() {
     return (
       <div className="min-h-screen bg-background">
         <SideMenu />
-        <BrandHeader />
+        <BrandHeader /><MobileBottomNav />
         <div className="max-w-md mx-auto text-center py-24 px-4">
           <Store className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
           <h1 className="text-xl font-bold text-foreground mb-2">Shop not found</h1>
@@ -208,7 +209,7 @@ export default function SubshopPage() {
   return (
     <div className="min-h-screen bg-background">
       <SideMenu />
-      <BrandHeader />
+      <BrandHeader /><MobileBottomNav />
 
       {/* Editorial banner — full-bleed */}
       <section className="relative border-b border-border bg-background">
@@ -218,11 +219,11 @@ export default function SubshopPage() {
             <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-background/40 to-background/90" />
           </div>
         )}
-        <div className="relative w-full px-6 md:px-12 py-14 md:py-20">
+        <div className="relative w-full px-4 md:px-12 py-10 md:py-20">
           <p className="editorial-eyebrow text-[11px] uppercase tracking-[0.28em] text-foreground/60 mb-4">
             Curator · Curator District
           </p>
-          <div className="grid md:grid-cols-[220px,1fr] gap-8 md:gap-14 items-end">
+          <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[220px,minmax(0,1fr)] gap-8 md:gap-14 items-end">
             <div className="h-40 w-40 md:h-52 md:w-52 rounded-full border border-border bg-card overflow-hidden shadow-card flex items-center justify-center">
               {avatarUrl ? (
                 <img src={avatarUrl} alt={shop.display_name} className="h-full w-full object-cover" />
@@ -233,7 +234,7 @@ export default function SubshopPage() {
 
             <div>
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="font-display text-foreground leading-[0.98]">
+                <h1 className="min-w-0 break-words font-display text-foreground leading-[0.98]">
                   {shop.display_name}
                 </h1>
                 {verified && <BadgeCheck className="h-7 w-7 text-foreground/70" />}
@@ -329,9 +330,9 @@ export default function SubshopPage() {
       </section>
 
       {/* Tab bar + search — full bleed */}
-      <div className="border-b border-border bg-background sticky top-20 md:top-[92px] z-30">
-        <div className="w-full px-6 md:px-12 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
+      <div className="border-b border-border bg-background sticky top-16 md:top-[92px] z-30">
+        <div className="w-full min-w-0 px-4 md:px-12 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 overflow-x-auto items-center gap-5 md:gap-8">
             {(["shop", "collections", "about", "reviews"] as const).map((t) => (
               <button
                 key={t}
@@ -343,7 +344,7 @@ export default function SubshopPage() {
                   }
                 }}
 
-                className={`py-4 text-[12px] uppercase tracking-[0.22em] font-semibold border-b-2 transition-colors ${
+                className={`shrink-0 py-4 text-[12px] uppercase tracking-[0.22em] font-semibold border-b-2 transition-colors ${
                   activeTab === t
                     ? "border-foreground text-foreground"
                     : "border-transparent text-foreground/50 hover:text-foreground"
@@ -365,7 +366,7 @@ export default function SubshopPage() {
         </div>
       </div>
 
-      <main className="w-full px-6 md:px-12 py-10 grid md:grid-cols-[240px,1fr] gap-10">
+      <main className="w-full min-w-0 px-4 md:px-12 py-8 grid md:grid-cols-[240px,minmax(0,1fr)] gap-6 md:gap-10">
         {/* Sidebar */}
         <aside className="left-nav hidden md:block space-y-6">
           {curated.length > 0 && (

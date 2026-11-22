@@ -29,16 +29,17 @@ const blank = (): N8nWorkflow => ({
 const N8nTab = () => {
   const [list, setList] = useState<N8nWorkflow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [testProduct, setTestProduct] = useState<string>("");
   const [products, setProducts] = useState<any[]>([]);
 
   useEffect(() => {
-    loadN8nWorkflows().then((l) => {
-      setList(l);
-      setLoading(false);
-    });
+    loadN8nWorkflows()
+      .then((l) => { setList(l); setLoaded(true); })
+      .catch((e) => toast.error(`Couldn't load workflows: ${e.message}. Reload before saving so nothing is overwritten.`))
+      .finally(() => setLoading(false));
     supabase
       .from("products")
       .select("id, title")
@@ -97,7 +98,7 @@ const N8nTab = () => {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-foreground flex items-center gap-2">
-            <Workflow className="h-5 w-5 text-primary" /> n8n Automation
+            <Workflow className="h-5 w-5 text-primary" /> n8n automation
           </h2>
           <p className="text-xs text-muted-foreground mt-1 max-w-xl">
             Link your n8n <strong>Webhook</strong> node URLs here. We POST the product JSON (title, price,
@@ -146,9 +147,9 @@ const N8nTab = () => {
             <button
               onClick={() => update(wf.id, { enabled: !wf.enabled })}
               title={wf.enabled ? "Enabled" : "Disabled"}
-              className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${wf.enabled ? "bg-green-500" : "bg-muted"}`}
+              className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${wf.enabled ? "bg-deal-green" : "bg-muted"}`}
             >
-              <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${wf.enabled ? "right-0.5" : "left-0.5"}`} />
+              <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-card shadow transition-all ${wf.enabled ? "right-0.5" : "left-0.5"}`} />
             </button>
           </div>
 
@@ -207,7 +208,7 @@ const N8nTab = () => {
             </button>
             <button
               onClick={() => save()}
-              disabled={saving}
+              disabled={saving || !loaded}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save

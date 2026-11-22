@@ -44,8 +44,8 @@ const FORMATS: { id: IgFormat; label: string; desc: string; icon: any }[] = [
 ];
 
 const PLATFORMS: { id: SocialPlatform; name: string; icon: any; accent: string }[] = [
-  { id: "instagram", name: "Instagram", icon: Instagram, accent: "text-pink-500" },
-  { id: "facebook", name: "Facebook", icon: Facebook, accent: "text-blue-600" },
+  { id: "instagram", name: "Instagram", icon: Instagram, accent: "text-primary" },
+  { id: "facebook", name: "Facebook", icon: Facebook, accent: "text-primary" },
   { id: "tiktok", name: "TikTok", icon: Film, accent: "text-foreground" },
 ];
 
@@ -410,7 +410,7 @@ const InstagramTab = () => {
       if (up.error) throw up.error;
       const { data: pub } = supabase.storage.from("ad-videos").getPublicUrl(path);
 
-      await supabase
+      const { error: saveErr } = await supabase
         .from("product_ad_videos")
         .update({
           video_url: pub.publicUrl,
@@ -419,6 +419,7 @@ const InstagramTab = () => {
           music_audio_url: track.audio_url,
         })
         .eq("product_id", id);
+      if (saveErr) throw saveErr;
 
       setPreview(id, {
         status: "ready",
@@ -747,8 +748,8 @@ const InstagramTab = () => {
     const state = previews[product.id];
     if (!state) {
       return (
-        <div className="aspect-[9/16] max-h-72 rounded-lg bg-secondary/40 border border-dashed border-border flex items-center justify-center text-xs text-muted-foreground">
-          No preview yet
+        <div className="h-28 w-full rounded-lg bg-secondary/40 border border-dashed border-border flex items-center justify-center text-xs text-muted-foreground">
+          No preview yet — tap Generate
         </div>
       );
     }
@@ -799,7 +800,7 @@ const InstagramTab = () => {
         <video
           key={state.videoUrl}
           src={state.videoUrl}
-          className="aspect-[9/16] max-h-72 w-full rounded-lg bg-black object-contain border border-border"
+          className="aspect-[9/16] max-h-72 w-full rounded-lg bg-foreground object-contain border border-border"
           controls
           playsInline
           muted={!state.musicTitle}
@@ -819,16 +820,16 @@ const InstagramTab = () => {
   return (
     <div className="space-y-5">
       {/* Header — premium gradient hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-pink-500/15 via-purple-500/10 to-orange-500/10 p-5 sm:p-7">
-        <div className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-12 h-56 w-56 rounded-full bg-purple-500/20 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl border border-border bg-primary/5 p-5 sm:p-7">
+        <div className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-20 -left-12 h-56 w-56 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-background/60 backdrop-blur border border-border text-[10px] font-semibold uppercase tracking-wider text-foreground/80 mb-3">
-              <Sparkles className="h-3 w-3 text-pink-500" />
+              <Sparkles className="h-3 w-3 text-primary" />
               Assistant Studio
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Social Posts Studio</h2>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Social posts</h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-xl">
               Brief once, generate on-brand Reels, Stories, Carousels & Statics for every product — then push to Instagram, Facebook & TikTok.
             </p>
@@ -839,7 +840,7 @@ const InstagramTab = () => {
               <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Products</div>
             </div>
             <div className="px-3 py-2 rounded-xl bg-background/70 backdrop-blur border border-border text-center min-w-[72px]">
-              <div className="text-base sm:text-lg font-bold text-emerald-500 tabular-nums">
+              <div className="text-base sm:text-lg font-bold text-deal-green tabular-nums">
                 {Object.values(previews).filter((p) => p.status === "ready").length}
               </div>
               <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Ready</div>
@@ -896,8 +897,8 @@ const InstagramTab = () => {
           onClick={() => setBriefOpen((v) => !v)}
           className="w-full flex items-center gap-3 p-4 sm:p-5 text-left hover:bg-secondary/40 transition"
         >
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shrink-0">
-            <Wand2 className="h-4 w-4 text-white" />
+          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shrink-0">
+            <Wand2 className="h-4 w-4 text-primary-foreground" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -1041,7 +1042,7 @@ const InstagramTab = () => {
                   <div className="flex items-center justify-center gap-1 mt-0.5">
                     <span
                       className={`inline-block h-1.5 w-1.5 rounded-full ${
-                        isConnected ? "bg-green-500" : "bg-muted-foreground/40"
+ isConnected ? "bg-deal-green" : "bg-muted-foreground/40"
                       }`}
                     />
                     <span className="text-[9px] text-muted-foreground">
@@ -1335,7 +1336,7 @@ const InstagramTab = () => {
                     onClick={() => setMusicModal({ product, videoUrl: state.videoUrl! })}
                     className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
                       state.musicTitle
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+ ? "border-deal-green/40 bg-deal-green/10 text-deal-green dark:text-deal-green"
                         : "border-border bg-secondary text-foreground hover:border-primary/40"
                     }`}
                   >
@@ -1450,7 +1451,7 @@ const InstagramTab = () => {
 
       {/* Caption editor modal */}
       {captionModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={() => setCaptionModal(null)}>
+        <div className="fixed inset-0 z-50 bg-foreground/60 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={() => setCaptionModal(null)}>
           <div className="bg-card rounded-2xl border border-border w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-border">
               <div>
@@ -1474,21 +1475,21 @@ const InstagramTab = () => {
                     className="w-full min-h-[200px] px-3 py-2 rounded-xl bg-secondary border border-border text-xs leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                     placeholder="Post caption…"
                   />
-                  <div className="space-y-1.5 p-3 rounded-xl border border-purple-500/30 bg-gradient-to-br from-purple-500/5 to-pink-500/5">
+                  <div className="space-y-1.5 p-3 rounded-xl border border-primary/30 bg-primary/5 ">
                     <label className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-purple-500" /> Prompt Writer
+                      <Sparkles className="h-3.5 w-3.5 text-primary" /> Prompt Writer
                     </label>
                     <p className="text-[10px] text-muted-foreground">Type how you want the caption changed, then click Rewrite. The Assistant will edit the caption above.</p>
                     <input
                       value={captionModal.instruction}
                       onChange={(e) => setCaptionModal({ ...captionModal, instruction: e.target.value })}
                       placeholder='e.g. "make it shorter", "add more emojis", "focus on savings", "add Comment for more info CTA"'
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                      className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                     />
                     <button
                       onClick={aiRewriteCaption}
                       disabled={captionModal.loading}
-                      className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                      className="w-full px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
                     >
                       {captionModal.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                       Rewrite caption with Assistant
@@ -1512,7 +1513,7 @@ const InstagramTab = () => {
 
       {/* Video prompt editor modal */}
       {promptModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={() => setPromptModal(null)}>
+        <div className="fixed inset-0 z-50 bg-foreground/60 flex items-end sm:items-center justify-center p-2 sm:p-4" onClick={() => setPromptModal(null)}>
           <div className="bg-card rounded-2xl border border-border w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-border">
               <div>
@@ -1531,7 +1532,7 @@ const InstagramTab = () => {
               ) : (
                 <>
                   {/* Guided questionnaire — AI uses the answers to write the final prompt */}
-                  <div className="p-3 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/5 to-accent/5 space-y-3">
+                  <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
                     <div className="flex items-center gap-1.5">
                       <Wand2 className="h-3.5 w-3.5 text-primary" />
                       <label className="text-[11px] font-bold text-foreground">Guided prompt builder</label>
@@ -1588,7 +1589,7 @@ const InstagramTab = () => {
                     <button
                       onClick={aiBuildFromQuestionnaire}
                       disabled={promptModal.loading}
-                      className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-primary to-accent text-primary-foreground text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                      className="w-full px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
                     >
                       {promptModal.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                       Build prompt from my answers
@@ -1606,15 +1607,15 @@ const InstagramTab = () => {
                     <p className="text-[10px] text-muted-foreground mt-1">This prompt is used to generate your cinematic video. Edit it directly, or use the Assistant tools above.</p>
                   </div>
 
-                  <div className="space-y-1.5 p-3 rounded-xl border border-purple-500/30 bg-gradient-to-br from-purple-500/5 to-pink-500/5">
+                  <div className="space-y-1.5 p-3 rounded-xl border border-primary/30 bg-primary/5 ">
                     <label className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-purple-500" /> Refine existing prompt
+                      <Sparkles className="h-3.5 w-3.5 text-primary" /> Refine existing prompt
                     </label>
                     <p className="text-[10px] text-muted-foreground">Use your extra direction above, then click Refine to polish the current prompt.</p>
                     <button
                       onClick={aiRewritePrompt}
                       disabled={promptModal.loading}
-                      className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                      className="w-full px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 hover:opacity-90"
                     >
                       {promptModal.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                       Refine prompt with Assistant

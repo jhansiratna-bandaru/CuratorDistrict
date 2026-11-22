@@ -36,16 +36,19 @@ Deno.serve(async (req) => {
   try {
     if (action === "save_credentials") {
       const { associate_tag, access_key, secret_key, marketplace } = body;
+      // Masked values ("••••1234") mean "unchanged" — keys are never sent back in full.
+      const fresh = (v: unknown) => typeof v === "string" && v.trim() !== "" && !v.trim().startsWith("••");
       const settings = [
-        { key: "amazon_associate_tag", value: associate_tag },
-        { key: "amazon_access_key", value: access_key },
-        { key: "amazon_secret_key", value: secret_key },
+        { key: "amazon_associate_tag", value: String(associate_tag ?? "").trim() },
+        ...(fresh(access_key) ? [{ key: "amazon_access_key", value: String(access_key).trim() }] : []),
+        ...(fresh(secret_key) ? [{ key: "amazon_secret_key", value: String(secret_key).trim() }] : []),
         { key: "amazon_marketplace", value: marketplace || "www.amazon.com" },
       ];
-      for (const s of settings) {
-        await supabase
-          .from("admin_settings")
-          .upsert({ key: s.key, value: s.value }, { onConflict: "key" });
+      const { error: saveErr } = await supabase.from("admin_settings").upsert(settings, { onConflict: "key" });
+      if (saveErr) {
+        return new Response(JSON.stringify({ success: false, error: saveErr.message }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
       return new Response(JSON.stringify({ success: true, message: "Amazon credentials saved" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -58,7 +61,10 @@ Deno.serve(async (req) => {
         .select("key, value")
         .in("key", ["amazon_associate_tag", "amazon_access_key", "amazon_secret_key", "amazon_marketplace"]);
       const creds: Record<string, string> = {};
-      data?.forEach((d: any) => { creds[d.key] = d.value; });
+      const mask = (v: string) => (v ? "••••" + (v.length > 8 ? v.slice(-4) : "") : "");
+      data?.forEach((d: any) => {
+        creds[d.key] = d.key === "amazon_access_key" || d.key === "amazon_secret_key" ? mask(String(d.value || "")) : d.value;
+      });
       return new Response(JSON.stringify({ success: true, credentials: creds }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

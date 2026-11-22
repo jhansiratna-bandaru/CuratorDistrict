@@ -69,7 +69,7 @@ export default function SubshopAnalyticsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><TrendingUp className="h-5 w-5" /> Sub-Shop Analytics</h2>
+          <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><TrendingUp className="h-5 w-5" /> Shop stats</h2>
           <p className="text-xs text-muted-foreground mt-1">Click tracking and product activity per curator shop.</p>
         </div>
         <div className="flex gap-1.5 bg-secondary rounded-xl p-1">

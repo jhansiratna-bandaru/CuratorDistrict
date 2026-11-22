@@ -10,8 +10,8 @@ export type ChatAttachment = { url: string; mime: string; name: string };
 type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; attachments: ChatAttachment[] };
 type Thread = { id: string; title: string; messages: ChatMessage[]; updated_at: number };
 
-const CHAT_URL = `${(import.meta as any).env.VITE_SUPABASE_URL}/functions/v1/cd-studio-chat`;
-const ANON = (import.meta as any).env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/cd-studio-chat`;
+const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const STORE_KEY = 'cd-studio-chat-threads';
 
 const QUICK = [
@@ -217,7 +217,7 @@ export function CDStudioChat({ onClose, onUsePrompt }: { onClose: () => void; on
 
   return (
     <aside
-      className={`flex h-full min-h-0 shrink-0 w-full lg:w-[400px] xl:w-[460px] border-l ${chatTheme === 'light' ? 'studio-chat-light' : ''}`}
+      className={`studio-assistant flex h-full min-h-0 min-w-0 shrink-0 w-full lg:w-[400px] xl:w-[460px] border-l ${chatTheme === 'light' ? 'studio-chat-light' : ''}`}
       style={{
         borderColor: 'hsl(var(--studio-border))',
         color: 'hsl(var(--studio-fg))',
@@ -227,7 +227,7 @@ export function CDStudioChat({ onClose, onUsePrompt }: { onClose: () => void; on
       }}>
       {/* thread rail */}
       {listOpen && (
-        <div className="w-[132px] shrink-0 border-r flex flex-col min-h-0"
+        <div className="studio-thread-rail w-[132px] shrink-0 border-r flex flex-col min-h-0"
           style={{ borderColor: 'hsl(var(--studio-border))', background: 'hsl(var(--studio-panel) / 0.55)' }}>
           <button onClick={newChat} className="m-2 h-8 rounded-full studio-gradient studio-on-accent text-[11px] font-semibold flex items-center justify-center gap-1 transition hover:brightness-110">
             <Plus className="w-3.5 h-3.5" /> New
@@ -254,7 +254,7 @@ export function CDStudioChat({ onClose, onUsePrompt }: { onClose: () => void; on
       )}
 
       {/* conversation */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="min-w-0 flex-1 flex flex-col min-h-0">
         <div className="h-14 px-3 flex items-center gap-2 border-b studio-glass" style={{ borderColor: 'hsl(var(--studio-border))' }}>
           <button onClick={() => setListOpen(v => !v)} className="studio-icon-btn w-7 h-7 rounded-md flex items-center justify-center" title="Toggle chat list">
             <PanelRightClose className={`w-3.5 h-3.5 transition-transform ${listOpen ? '' : 'rotate-180'}`} />
@@ -276,7 +276,7 @@ export function CDStudioChat({ onClose, onUsePrompt }: { onClose: () => void; on
             className={`studio-icon-btn h-7 px-2 rounded-md text-[10px] flex items-center gap-1 ${skills ? 'text-[hsl(var(--studio-accent-a))]' : ''}`} title="Skills">
             <GraduationCap className="w-3.5 h-3.5" /> Skills{skills ? ' ✓' : ''}
           </button>
-          <button onClick={onClose} className="studio-icon-btn w-7 h-7 rounded-md flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
+          <button aria-label="Close studio assistant" onClick={onClose} className="studio-icon-btn shrink-0 w-9 h-9 rounded-md flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
         </div>
 
         {skillsOpen && (

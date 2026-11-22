@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, KeyRound, Loader2, Plus, Plug, Save, Trash2 } from "lucide-react";
-import { CD_API_BASE, loadApiKeys, newApiKey, saveApiKeys, type CdApiKey } from "@/lib/cdApi";
+import { Copy, KeyRound, Loader2, Plus, Plug, Trash2 } from "lucide-react";
+import { CD_API_BASE, createApiKey, deleteApiKey, loadApiKeys, setApiKeyEnabled, type CdApiKey } from "@/lib/cdApi";
 
 const ENDPOINTS: { method: string; path: string; desc: string }[] = [
   { method: "GET", path: "/products?limit=25&search=lamp", desc: "List products (newest first) with prices and affiliate links." },
   { method: "GET", path: "/products/{id}", desc: "Full detail for one product." },
+  { method: "POST", path: "/import", desc: "Import from a product link (AI agents). Body: url, category_id. Rejects out-of-stock items." },
   { method: "POST", path: "/products", desc: "Create a product. Body: title, short_description, image_url, price, affiliate_url, category_id, brand_id, tags." },
   { method: "PATCH", path: "/products/{id}", desc: "Update title, description, images, category, brand, tags, hidden/featured." },
   { method: "DELETE", path: "/products/{id}", desc: "Remove a product." },
@@ -18,49 +19,47 @@ const ENDPOINTS: { method: string; path: string; desc: string }[] = [
 ];
 
 const methodTone: Record<string, string> = {
-  GET: "bg-emerald-500/15 text-emerald-600",
-  POST: "bg-blue-500/15 text-blue-600",
-  PATCH: "bg-amber-500/15 text-amber-600",
+  GET: "bg-deal-green/15 text-deal-green",
+  POST: "bg-primary/15 text-primary",
+  PATCH: "bg-primary/15 text-primary",
   DELETE: "bg-destructive/15 text-destructive",
 };
 
-const copy = (text: string, label = "Copied") => {
-  navigator.clipboard.writeText(text);
-  toast.success(label);
+const copy = async (text: string, label = "Copied") => {
+  try { await navigator.clipboard.writeText(text); toast.success(label); }
+  catch { toast.error("Couldn't copy — select the text and copy it manually."); }
 };
 
 const ApiWebhooksTab = () => {
   const [keys, setKeys] = useState<CdApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [justCreated, setJustCreated] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadApiKeys().then((k) => {
-      setKeys(k);
-      setLoading(false);
-    });
-  }, []);
+  const reload = () =>
+    loadApiKeys()
+      .then(setKeys)
+      .catch((e) => toast.error(`Couldn't load API keys: ${e.message}`))
+      .finally(() => setLoading(false));
 
-  const persist = async (next: CdApiKey[]) => {
-    setKeys(next);
+  useEffect(() => { reload(); }, []);
+
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
     setSaving(true);
-    try {
-      await saveApiKeys(next);
-      toast.success("Saved");
-    } catch (e: any) {
-      toast.error(e?.message || "Could not save");
-    } finally {
-      setSaving(false);
-    }
+    try { await fn(); toast.success(ok); await reload(); }
+    catch (e: any) { toast.error(e?.message || "Could not save"); }
+    finally { setSaving(false); }
   };
 
   const addKey = () =>
-    persist([
-      ...keys,
-      { key: newApiKey(), name: `Key ${keys.length + 1}`, enabled: true, created_at: new Date().toISOString(), owner_id: null },
-    ]);
+    run(async () => {
+      const full = await createApiKey(newName.trim() || `Key ${keys.length + 1}`);
+      setJustCreated(full);
+      setNewName("");
+    }, "Key created — copy it now");
 
-  const sample = keys[0]?.key || "YOUR_API_KEY";
+  const sample = justCreated || "YOUR_API_KEY";
 
   const curlExample = `curl -X POST "${CD_API_BASE}/products" \\
   -H "x-api-key: ${sample}" \\
@@ -106,18 +105,38 @@ const ApiWebhooksTab = () => {
 
       {/* Keys */}
       <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-primary" /> API keys
-          </p>
+        <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-primary" /> API keys
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Name for the new key (e.g. n8n workflows)"
+            aria-label="New key name"
+            className="flex-1 min-w-[12rem] px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground outline-none"
+          />
           <button
             onClick={addKey}
             disabled={saving}
             className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground px-3.5 py-2 rounded-xl text-xs font-semibold hover:opacity-90 disabled:opacity-50"
           >
-            <Plus className="h-3.5 w-3.5" /> New key
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} New key
           </button>
         </div>
+
+        {justCreated && (
+          <div className="rounded-xl border border-primary/40 bg-primary/5 p-3 space-y-2">
+            <p className="text-xs font-semibold text-foreground">Copy your new key now — for safety it won't be shown again.</p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-[11px] font-mono bg-secondary rounded-lg px-3 py-2 break-all text-foreground">{justCreated}</code>
+              <button onClick={() => copy(justCreated, "Key copied")} aria-label="Copy new key" className="p-2 rounded-lg border border-border hover:bg-secondary">
+                <Copy className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button onClick={() => setJustCreated(null)} className="text-xs text-muted-foreground underline">I've copied it</button>
+          </div>
+        )}
 
         {keys.length === 0 && (
           <p className="text-xs text-muted-foreground py-6 text-center">
@@ -125,47 +144,31 @@ const ApiWebhooksTab = () => {
           </p>
         )}
 
-        {keys.map((k, i) => (
-          <div key={k.key} className="rounded-xl border border-border p-3 space-y-2">
-            <div className="flex items-center gap-2">
-              <input
-                value={k.name}
-                onChange={(e) => setKeys((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                placeholder="Key name (e.g. n8n workflows)"
-                className="flex-1 px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground outline-none"
-              />
-              <button
-                onClick={() => persist(keys.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}
-                title={k.enabled ? "Enabled" : "Disabled"}
-                className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${k.enabled ? "bg-green-500" : "bg-muted"}`}
-              >
-                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${k.enabled ? "right-0.5" : "left-0.5"}`} />
-              </button>
+        {keys.map((k) => (
+          <div key={k.id} className="rounded-xl border border-border p-3 flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">{k.name}</p>
+              <p className="text-[11px] font-mono text-muted-foreground">{k.hint}{k.created_at ? ` · created ${new Date(k.created_at).toLocaleDateString()}` : ""}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 text-[11px] font-mono bg-secondary rounded-lg px-3 py-2 break-all text-foreground">{k.key}</code>
-              <button onClick={() => copy(k.key, "Key copied")} className="p-2 rounded-lg border border-border hover:bg-secondary">
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => persist(keys.filter((_, j) => j !== i))}
-                className="p-2 rounded-lg text-destructive hover:bg-destructive/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <button
+              onClick={() => run(() => setApiKeyEnabled(k.id, !k.enabled), k.enabled ? "Key turned off" : "Key turned on")}
+              disabled={saving}
+              title={k.enabled ? "On — click to turn off" : "Off — click to turn on"}
+              aria-label={k.enabled ? `Turn off ${k.name}` : `Turn on ${k.name}`}
+              className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${k.enabled ? "bg-primary" : "bg-muted"}`}
+            >
+              <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-card shadow transition-all ${k.enabled ? "right-0.5" : "left-0.5"}`} />
+            </button>
+            <button
+              onClick={() => { if (confirm(`Delete "${k.name}"? Anything using it will stop working.`)) run(() => deleteApiKey(k.id), "Key deleted"); }}
+              disabled={saving}
+              aria-label={`Delete ${k.name}`}
+              className="p-2 rounded-lg text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
           </div>
         ))}
-
-        {keys.length > 0 && (
-          <button
-            onClick={() => persist(keys)}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save names
-          </button>
-        )}
       </div>
 
       {/* Endpoints */}

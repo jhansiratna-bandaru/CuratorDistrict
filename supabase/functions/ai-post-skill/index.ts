@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { aiFetch } from "../_shared/ai-fetch.ts";
+import { requireStaff } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,9 @@ const json = (body: unknown, status = 200) =>
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  const caller = await requireStaff(req);
+  if (caller instanceof Response) return caller;
+
   try {
     const { product_id, format, guidelines, slides: slideReq, extra_instruction, style_ref_count = 0 } =
       await req.json();
@@ -30,9 +34,14 @@ serve(async (req) => {
 
     const { data: product } = await supabase
       .from("products")
-      .select("title, description, category, platform_listings(price, original_price)")
+      .select("title, short_description, full_description, tags, categories(name), brands(name), platform_listings(price, original_price)")
       .eq("id", product_id)
       .maybeSingle();
+    if (!product) return json({ success: false, message: "Product not found" }, 200);
+    const p: any = product;
+    const category = p.categories?.name || "";
+    const brand = p.brands?.name || "";
+    const description = [p.short_description, p.full_description].filter(Boolean).join("\n");
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
@@ -53,9 +62,14 @@ ${guidelines || "(none provided — use your best editorial judgement)"}
 
 Requested format: ${fmt}
 ${style_ref_count ? `${style_ref_count} style reference image(s) will steer the visuals — write copy that suits that look.` : ""}
-Product title: ${product?.title || ""}
-Category: ${product?.category || ""}
-Description: ${(product?.description || "").toString().slice(0, 900)}
+PRODUCT BRIEF (every slide must be specifically about THIS product — no generic lifestyle copy):
+Product title: ${p.title || ""}
+Brand: ${brand}
+Category: ${category}
+Tags: ${(p.tags || []).join(", ")}
+Description: ${description.slice(0, 1500)}
+
+Before writing, silently identify: who this product is for, the problem it solves, its 3 strongest concrete features from the description, and the setting it is used in. Use those in headlines, bullets and scenes, applying the master guidelines' structure and tone exactly.
 ${extra_instruction ? `Extra instruction: ${extra_instruction}` : ""}
 
 Return the JSON now.`;
@@ -69,7 +83,8 @@ Return the JSON now.`;
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "openai/gpt-5.6-sol",
+          model: "openai/gpt-6-astra",
+          reasoning_effort: "low",
           messages: [
             { role: "system", content: sys },
             { role: "user", content: userMsg },

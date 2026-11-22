@@ -11,6 +11,8 @@ interface Row {
   amazon_tag: string | null;
   store_type: "affiliate" | "own";
   allowed_pages: string[];
+  is_customizable?: boolean;
+  pod_catalogue_mode?: "approved" | "all";
   is_active: boolean;
   created_at: string;
 }
@@ -31,19 +33,22 @@ export default function SubAdminsTab() {
     shop_slug: "",
     amazon_tag: "",
     store_type: "affiliate" as "affiliate" | "own",
+    is_customizable: false,
+    pod_catalogue_mode: "approved" as "approved" | "all",
     allowed_pages: ["products", "social", "analytics", "socials"] as string[],
   });
 
   const reset = () => {
-    setForm({ email: "", password: "", display_name: "", shop_slug: "", amazon_tag: "", store_type: "affiliate", allowed_pages: ["products", "social", "analytics", "socials"] });
+    setForm({ email: "", password: "", display_name: "", shop_slug: "", amazon_tag: "", store_type: "affiliate", is_customizable: false, pod_catalogue_mode: "approved", allowed_pages: ["products", "social", "analytics", "socials"] });
     setEditing(null);
     setShowForm(false);
   };
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase.from("subadmin_profiles").select("*").order("created_at", { ascending: false });
-    setRows((data as any) ?? []);
+    const { data, error } = await supabase.from("subadmin_profiles").select("*").order("created_at", { ascending: false });
+    if (error) toast({ title: "Couldn't load shops", description: error.message, variant: "destructive" });
+    else setRows((data as any) ?? []);
     setLoading(false);
     const { data: em } = await supabase.functions.invoke("manage-subadmin", { body: { action: "list_emails" } });
     setEmails((em as any)?.emails ?? {});
@@ -72,6 +77,8 @@ export default function SubAdminsTab() {
             shop_slug: form.shop_slug,
             amazon_tag: form.amazon_tag,
             store_type: form.store_type,
+            is_customizable: form.is_customizable,
+            pod_catalogue_mode: form.pod_catalogue_mode,
             allowed_pages: form.allowed_pages,
             password: form.password || undefined,
           },
@@ -100,12 +107,14 @@ export default function SubAdminsTab() {
     if (!confirm("Delete this sub-admin? Their products will be transferred to main admin.")) return;
     const { error } = await supabase.functions.invoke("manage-subadmin", { body: { action: "delete", user_id: uid } });
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
-    toast({ title: "Sub-admin deleted" });
+    toast({ title: "Shop deleted" });
     load();
   };
 
   const handleToggleActive = async (r: Row) => {
-    await supabase.functions.invoke("manage-subadmin", { body: { action: "update", user_id: r.user_id, is_active: !r.is_active } });
+    const { data, error } = await supabase.functions.invoke("manage-subadmin", { body: { action: "update", user_id: r.user_id, is_active: !r.is_active } });
+    if (error || (data as any)?.error) { toast({ title: "Couldn't change the shop", description: (data as any)?.error || error?.message, variant: "destructive" }); return; }
+    toast({ title: r.is_active ? "Shop turned off" : "Shop turned on" });
     load();
   };
 
@@ -117,6 +126,8 @@ export default function SubAdminsTab() {
       shop_slug: r.shop_slug,
       amazon_tag: r.amazon_tag ?? "",
       store_type: (r.store_type ?? "affiliate") as "affiliate" | "own",
+      is_customizable: !!r.is_customizable,
+      pod_catalogue_mode: r.pod_catalogue_mode === "all" ? "all" : "approved",
       allowed_pages: r.allowed_pages,
     });
     setShowForm(true);
@@ -126,11 +137,11 @@ export default function SubAdminsTab() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-foreground">Sub-Admins</h2>
+          <h2 className="text-xl font-bold text-foreground">Shops</h2>
           <p className="text-sm text-muted-foreground">Create sub-shops with their own Amazon Associates tag.</p>
         </div>
         <button onClick={() => { reset(); setShowForm(true); }} className="bg-primary text-primary-foreground px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 hover:opacity-90">
-          <Plus className="h-4 w-4" /> New Sub-Admin
+          <Plus className="h-4 w-4" /> New shop
         </button>
       </div>
 
@@ -159,7 +170,7 @@ export default function SubAdminsTab() {
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Shop Slug *</label>
               <input value={form.shop_slug} onChange={(e) => setForm({ ...form, shop_slug: e.target.value })} placeholder="e.g. acme" className="w-full px-3.5 py-2.5 rounded-xl bg-secondary border border-border text-sm text-foreground" />
-              <p className="text-[10px] text-muted-foreground mt-1">Public URL: curatordistrict.com/shop/{form.shop_slug || "..."}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Public address: {window.location.host}/shop/{form.shop_slug || "..."}</p>
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Store Type *</label>
@@ -177,6 +188,22 @@ export default function SubAdminsTab() {
                   : "Shoppers are sent to the affiliate retailer with this curator's tag."}
               </p>
             </div>
+            <label className="md:col-span-2 flex items-start gap-2 rounded-xl border border-border p-3 text-sm text-foreground">
+              <input type="checkbox" className="mt-1" checked={form.is_customizable} onChange={(e) => setForm({ ...form, is_customizable: e.target.checked, store_type: e.target.checked ? "own" : form.store_type })} />
+              <span>
+                <span className="font-medium">Customizable products (print on demand)</span>
+                <span className="block text-[11px] text-muted-foreground">This store can add made-to-order items from Printify / Printful with designs. Orders route to the print partner. Turning this on makes it an own store.</span>
+              </span>
+            </label>
+            {form.is_customizable && (
+              <div className="md:col-span-2">
+                <label htmlFor="pod-catalogue-mode" className="mb-1 block text-xs font-medium text-muted-foreground">Print-on-demand catalogue</label>
+                <select id="pod-catalogue-mode" value={form.pod_catalogue_mode} onChange={(e) => setForm({ ...form, pod_catalogue_mode: e.target.value as "approved" | "all" })} className="w-full rounded-lg border border-border bg-secondary px-3 py-2.5 text-sm text-foreground">
+                  <option value="approved">Admin - Approved Catalogue</option>
+                  <option value="all">All Available</option>
+                </select>
+              </div>
+            )}
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Amazon Associates Tag</label>
               <input value={form.amazon_tag} onChange={(e) => setForm({ ...form, amazon_tag: e.target.value })} placeholder="yourtag-20" disabled={form.store_type === "own"} className="w-full px-3.5 py-2.5 rounded-xl bg-secondary border border-border text-sm text-foreground disabled:opacity-50" />
@@ -221,9 +248,9 @@ export default function SubAdminsTab() {
         {loading ? (
           <div className="p-6 text-sm text-muted-foreground">Loading…</div>
         ) : rows.length === 0 ? (
-          <div className="p-6 text-sm text-muted-foreground">No sub-admins yet.</div>
+          <div className="p-6 text-sm text-muted-foreground">No shops yet.</div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
             <thead className="bg-secondary text-muted-foreground text-xs">
               <tr>
                 <th className="text-left p-3">Name</th>
@@ -244,11 +271,13 @@ export default function SubAdminsTab() {
                     <span className={`text-[10px] px-2 py-1 rounded-full ${r.store_type === "own" ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground"}`}>
                       {r.store_type === "own" ? "Own store" : "Affiliate"}
                     </span>
+                    {r.is_customizable && <span className="ml-1 text-[10px] px-2 py-1 rounded-full bg-accent text-accent-foreground">Customizable</span>}
+                    {r.is_customizable && <div className="mt-1 text-[10px] text-muted-foreground">{r.pod_catalogue_mode === "all" ? "All Available" : "Admin - Approved Catalogue"}</div>}
                   </td>
                   <td className="p-3 text-muted-foreground">{r.amazon_tag || "—"}</td>
                   <td className="p-3 text-xs text-muted-foreground">{r.allowed_pages.join(", ")}</td>
                   <td className="p-3">
-                    <span className={`text-xs px-2 py-1 rounded-full ${r.is_active ? "bg-green-500/15 text-green-400" : "bg-secondary text-muted-foreground"}`}>
+                    <span className={`text-xs px-2 py-1 rounded-full ${r.is_active ? "bg-deal-green/15 text-deal-green" : "bg-secondary text-muted-foreground"}`}>
                       {r.is_active ? "Active" : "Disabled"}
                     </span>
                   </td>
@@ -262,7 +291,7 @@ export default function SubAdminsTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </div>

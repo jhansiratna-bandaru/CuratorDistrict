@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface BannerMediaItem {
   id: string;
@@ -51,10 +51,13 @@ interface BannerMediaProps {
   /** Tailwind classes for the inner media element */
   mediaClassName?: string;
   aspect?: string; // e.g. "aspect-video", "aspect-[3/4]"
+  /** Stretch media to absolutely fill its (positioned) wrapper instead of a fixed aspect */
+  fill?: boolean;
 }
 
-const BannerMedia = ({ banner, className = "", mediaClassName = "", aspect }: BannerMediaProps) => {
+const BannerMedia = ({ banner, className = "", mediaClassName = "", aspect, fill = false }: BannerMediaProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   useEffect(() => {
     // Try to autoplay muted videos (most browsers allow this)
@@ -66,6 +69,17 @@ const BannerMedia = ({ banner, className = "", mediaClassName = "", aspect }: Ba
   const wrapperClass = `${aspect ?? ""} ${className}`.trim();
 
   if (banner.media_type === "video" && banner.media_url) {
+    // When the browser cannot decode the video (e.g. HEVC without hardware
+    // support), fall back to the banner image or a quiet placeholder instead
+    // of a blank player.
+    const fallback = (
+      <div className={`flex items-center justify-center bg-secondary ${fill ? "absolute inset-0" : className}`}>
+        {banner.image_url ? (
+          <img src={banner.image_url} alt={banner.title} loading="lazy" className="h-full w-full object-cover" />
+        ) : null}
+      </div>
+    );
+    if (videoFailed) return fallback;
     return (
       <div className={wrapperClass}>
         <video
@@ -76,6 +90,7 @@ const BannerMedia = ({ banner, className = "", mediaClassName = "", aspect }: Ba
           loop
           playsInline
           preload="metadata"
+          onError={() => setVideoFailed(true)}
           className={`w-full h-full object-cover ${mediaClassName}`}
         />
       </div>
@@ -105,7 +120,9 @@ const BannerMedia = ({ banner, className = "", mediaClassName = "", aspect }: Ba
       src={src}
       alt={banner.title}
       loading="lazy"
-      className={`w-full h-auto object-cover ${mediaClassName} ${className}`.trim()}
+      className={fill
+        ? `absolute inset-0 h-full w-full object-cover ${mediaClassName}`
+        : `w-full h-auto object-cover ${mediaClassName} ${className}`.trim()}
     />
   );
 };

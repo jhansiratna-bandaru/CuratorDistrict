@@ -37,7 +37,7 @@ const PLATFORMS: {
     id: "pinterest",
     name: "Pinterest",
     icon: ImageIcon,
-    accentClass: "text-red-500",
+    accentClass: "text-destructive",
     targetLabel: "Default Board ID",
     targetPlaceholder: "e.g. 1098765432109876543",
     targetHelp: "Required by Pinterest. Get it from your Zernio dashboard or /pinterest-boards endpoint.",
@@ -47,7 +47,7 @@ const PLATFORMS: {
     id: "facebook",
     name: "Facebook Page",
     icon: Facebook,
-    accentClass: "text-blue-600",
+    accentClass: "text-primary",
     targetLabel: "Page ID (optional)",
     targetPlaceholder: "Leave empty to use default page",
     helpUrl: "https://zernio.com",
@@ -56,7 +56,7 @@ const PLATFORMS: {
     id: "instagram",
     name: "Instagram",
     icon: Instagram,
-    accentClass: "text-pink-500",
+    accentClass: "text-primary",
     targetLabel: "Target ID (optional)",
     targetPlaceholder: "Usually not needed",
     helpUrl: "https://zernio.com",
@@ -74,7 +74,7 @@ const PLATFORMS: {
     id: "whatsapp",
     name: "WhatsApp Business",
     icon: MessageCircle,
-    accentClass: "text-green-600",
+    accentClass: "text-deal-green",
     targetLabel: "WhatsApp Channel ID *",
     targetPlaceholder: "Your channel ID from Zernio",
     targetHelp: "Required. New deals will broadcast to this WhatsApp Channel. Groups are not API-supported by Meta — use a Channel.",
@@ -105,7 +105,7 @@ const emptySettings = (): SettingsMap => ({
 const StatusDot = ({ connected }: { connected: boolean }) => (
   <span
     className={`inline-block h-2 w-2 rounded-full ${
-      connected ? "bg-green-500" : "bg-muted-foreground/40"
+ connected ? "bg-deal-green" : "bg-muted-foreground/40"
     }`}
   />
 );
@@ -221,7 +221,7 @@ const ZernioTab = () => {
   const saveAutoPush = async (nextEnabled: boolean, nextTargets: Record<PlatformId, boolean>) => {
     setSavingAuto(true);
     const platforms = (Object.keys(nextTargets) as PlatformId[]).filter((p) => nextTargets[p]);
-    await supabase.from("admin_settings").upsert(
+    const { error } = await supabase.from("admin_settings").upsert(
       [
         { key: "zernio_auto_push_enabled", value: String(nextEnabled) },
         { key: "zernio_auto_push_platforms", value: JSON.stringify(platforms) },
@@ -229,6 +229,7 @@ const ZernioTab = () => {
       { onConflict: "key" },
     );
     setSavingAuto(false);
+    if (error) toast({ title: "Couldn't save automatic posting", description: error.message, variant: "destructive" });
   };
 
   const saveTemplate = async () => {
@@ -400,13 +401,17 @@ const ZernioTab = () => {
   const resetPushHistory = async () => {
     if (!confirm("Reset push history? Future mass-push will treat ALL products as not yet pushed.")) return;
     setResetting(true);
-    const { data } = await supabase.functions.invoke("zernio-push", {
-      body: { action: "reset_pushed" },
-    });
-    if (data?.success) {
-      toast({ title: "🧹 History cleared", description: "All products are now eligible for re-push." });
+    try {
+      const { data, error } = await supabase.functions.invoke("zernio-push", {
+        body: { action: "reset_pushed" },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Couldn't clear the history");
+      toast({ title: "History cleared", description: "All products can be posted again." });
+    } catch (e: any) {
+      toast({ title: "Couldn't clear history", description: e.message, variant: "destructive" });
+    } finally {
+      setResetting(false);
     }
-    setResetting(false);
   };
 
   const anyConnected = Object.values(connected).some(Boolean);
@@ -460,7 +465,7 @@ const ZernioTab = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <Zap className="h-6 w-6 text-primary" /> Zernio · Social Publisher
+            <Zap className="h-6 w-6 text-primary" /> Social accounts
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
             One API key for Pinterest, Facebook, X/Twitter, WhatsApp & TikTok. (Instagram is in the dedicated <strong>Instagram</strong> tab.)
@@ -527,7 +532,7 @@ const ZernioTab = () => {
                   {activeMeta.name} connection
                 </h3>
                 {connected[activePlatform] ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 text-green-600 text-xs font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-deal-green/10 text-deal-green text-xs font-medium">
                     <CheckCircle className="h-3 w-3" /> Connected
                   </span>
                 ) : (
@@ -773,7 +778,7 @@ const ZernioTab = () => {
               {connected.whatsapp && (
                 <div className="bg-secondary/40 rounded-xl border border-border p-4 space-y-3">
                   <div className="flex items-center gap-2">
-                    <MessageCircle className="h-4 w-4 text-green-600" />
+                    <MessageCircle className="h-4 w-4 text-deal-green" />
                     <h3 className="font-semibold text-foreground">WhatsApp message template</h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -803,7 +808,7 @@ const ZernioTab = () => {
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">
                         Live preview
                       </label>
-                      <div className="rounded-lg bg-[#dcf8c6] dark:bg-green-900/30 border border-green-600/20 p-3 text-sm text-foreground whitespace-pre-wrap font-sans min-h-[180px]">
+                      <div className="rounded-lg bg-deal-green/15 dark:bg-deal-green/15 border border-deal-green/20 p-3 text-sm text-foreground whitespace-pre-wrap font-sans min-h-[180px]">
                         {renderPreview(waTemplate)}
                       </div>
                     </div>
@@ -834,7 +839,7 @@ const ZernioTab = () => {
               {/* Instagram is intentionally managed in its own tab. */}
               {connected.instagram && (
                 <div className="bg-secondary/40 rounded-xl border border-border p-4 flex items-start gap-3">
-                  <Instagram className="h-5 w-5 text-pink-500 shrink-0 mt-0.5" />
+                  <Instagram className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                   <div className="text-sm">
                     <div className="font-semibold text-foreground">Instagram is managed separately</div>
                     <p className="text-xs text-muted-foreground mt-0.5">

@@ -269,7 +269,7 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
     : [];
 
   return (
-    <div className="fixed inset-0 z-[60] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => { if (!publishing) onClose(); }}>
       <div
         className="bg-card rounded-2xl border border-border w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-elevated"
         onClick={(e) => e.stopPropagation()}
@@ -278,7 +278,7 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
           <h3 className="text-base font-bold text-foreground flex items-center gap-2">
             <Megaphone className="h-4 w-4 text-primary" /> Review &amp; publish
           </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-secondary">
+          <button onClick={onClose} disabled={publishing} aria-label="Close" title={publishing ? "Publishing… please wait" : "Close"} className="text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-secondary disabled:opacity-40">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -585,7 +585,7 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
 
       {previewIndex !== null && previewImages[previewIndex] && (
         <div
-          className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-foreground/90 flex items-center justify-center p-4"
           onClick={(e) => {
             e.stopPropagation();
             setPreviewIndex(null);
@@ -602,7 +602,7 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
               e.stopPropagation();
               setPreviewIndex(null);
             }}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="absolute top-4 right-4 p-2 rounded-full bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
           >
             <X className="h-5 w-5" />
           </button>
@@ -613,7 +613,7 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
                   e.stopPropagation();
                   setPreviewIndex((i) => ((i ?? 0) - 1 + previewImages.length) % previewImages.length);
                 }}
-                className="absolute left-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="absolute left-4 p-2 rounded-full bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -622,11 +622,11 @@ const AiPostPreviewDialog = ({ productId, onClose }: Props) => {
                   e.stopPropagation();
                   setPreviewIndex((i) => ((i ?? 0) + 1) % previewImages.length);
                 }}
-                className="absolute right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="absolute right-4 p-2 rounded-full bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
-              <span className="absolute bottom-5 text-xs text-white/80">
+              <span className="absolute bottom-5 text-xs text-primary-foreground/80">
                 {previewIndex + 1} / {previewImages.length}
               </span>
             </>

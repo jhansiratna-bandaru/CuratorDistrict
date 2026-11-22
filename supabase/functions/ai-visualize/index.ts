@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireUser, safeFetch } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 async function urlToDataUrl(url: string): Promise<string> {
-  const r = await fetch(url, {
+  const r = await safeFetch(url, {
     headers: {
       "User-Agent":
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
@@ -31,6 +32,9 @@ async function urlToDataUrl(url: string): Promise<string> {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  const caller = await requireUser(req);
+  if (caller instanceof Response) return caller;
 
   try {
     const { mode, product_image_url, user_image, title = "" } = await req.json();
@@ -51,7 +55,7 @@ serve(async (req) => {
           method: "POST",
           headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
+            model: "google/gemini-3.8-flash",
             response_format: { type: "json_object" },
             messages: [
               {
@@ -129,7 +133,7 @@ Hard requirements:
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image",
+        model: "google/gemini-3-pro-image",
         messages: [
           {
             role: "user",

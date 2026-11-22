@@ -1,5 +1,8 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { openDealUrl } from "@/lib/openDeal";
+import { isCustomizableProduct } from "@/lib/customizableProduct";
+import { needsDesignBeforePurchase } from "@/lib/purchaseRules";
+import { useState, useEffect, forwardRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ExternalLink, ShoppingBag, Star, Shirt, Sofa } from "lucide-react";
 import type { ProcessedProduct } from "@/lib/productHelpers";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -15,6 +18,8 @@ import { useCardConfig, RATIO_CLASS, CLAMP_CLASS } from "@/lib/cardConfig";
 import { productShareUrl } from "@/lib/shareUrl";
 import { useCart } from "@/hooks/useCart";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { useFlashSale, formatCountdown } from "@/hooks/useFlashSales";
 
 interface DealCardProps {
   product: ProcessedProduct;
@@ -63,7 +68,7 @@ const buildHighlightedSalesCopy = (product: ProcessedProduct) => {
   return storedCopy ? `${storedCopy} ${salesCopy}` : salesCopy;
 };
 
-const DealCard = ({
+const DealCard = forwardRef<HTMLDivElement, DealCardProps>(({
   product,
   index = 0,
   curatorName,
@@ -73,7 +78,7 @@ const DealCard = ({
   savedCount,
   homePresentation,
   highlighted = false,
-}: DealCardProps) => {
+}, ref) => {
   const { formatPrice } = useCurrency();
   const navigate = useNavigate();
   const { add } = useCart();
@@ -112,15 +117,24 @@ const DealCard = ({
   );
 
   const isOwnStore = product.storeType === "own";
+  // Own-shop only; for products with options the sale lowers the "From" price (checkout re-applies it).
+  const flash = useFlashSale(product.id, product.bestPrice, isOwnStore);
+  const displayPrice = flash?.price ?? product.bestPrice;
+  const wasPrice = flash ? Math.max(product.originalPrice, product.bestPrice) : product.originalPrice;
+  const productHref = `/product/${product.id}`;
 
   const goToAmazon = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isOwnStore) {
+      if (needsDesignBeforePurchase(product) || product.variants?.length) {
+        navigate(`/product/${product.id}`);
+        return;
+      }
       const { replaced } = add({
         productId: product.id,
         title: product.title,
         image: product.image,
-        price: product.bestPrice,
+        price: displayPrice,
         ownerId: product.ownerId,
       });
       if (replaced) {
@@ -130,10 +144,10 @@ const DealCard = ({
       return;
     }
     if (!bestListing) return;
-    await trackAffiliateClick(bestListing.id, product.id);
     if (bestListing.affiliateUrl && bestListing.affiliateUrl !== "#") {
-      window.open(bestListing.affiliateUrl, "_blank", "noopener,noreferrer");
+      openDealUrl(bestListing.affiliateUrl);
     }
+    trackAffiliateClick(bestListing.id, product.id).catch(() => {});
   };
 
   const goToProductPage = (e: React.MouseEvent) => {
@@ -176,27 +190,31 @@ const DealCard = ({
     reviewCount >= 1000 ? `${(reviewCount / 1000).toFixed(1)}K` : `${reviewCount}`;
   const showHighlightedDescription = highlighted || homePresentation === "feature";
   const storedHighlightedDescription = (product.fullDescription || product.shortDescription || "").trim();
-  const { data: aiSalesArticle } = useQuery({
-    queryKey: ["highlighted-sales-article", product.id, storedHighlightedDescription],
-    enabled: showHighlightedDescription && storedHighlightedDescription.length < 300,
+  const captionCacheKey = JSON.stringify(["cd-spotlight-caption-v1", product.id, product.title, storedHighlightedDescription]);
+  const { data: aiSpotlightCaption } = useQuery({
+    queryKey: ["spotlight-caption", product.id, product.title, storedHighlightedDescription],
+    enabled: homePresentation === "feature",
     staleTime: Infinity,
     retry: false,
     queryFn: async () => {
+      try {
+        const cached = localStorage.getItem(captionCacheKey);
+        if (cached) return cached;
+      } catch { /* Storage is optional. */ }
       const { data, error } = await supabase.functions.invoke("ai-rewrite-product", {
-        body: {
-          mode: "description",
-          title: product.title,
-          description: storedHighlightedDescription,
-          tone: "premium editorial, persuasive, sophisticated, factual, and concise",
-          instruction: "Write 80 to 110 words for a highlighted ecommerce product card. Lead with shopper benefits, use only facts present in the title or description, avoid unsupported claims, and return one polished paragraph.",
-        },
+        body: { mode: "spotlight", product_id: product.id },
       });
-      if (error || data?.error) throw error || new Error(data.error);
-      return (data?.result || "").trim();
+      // Caption is optional decoration: if AI is unavailable (e.g. out of credits),
+      // quietly fall back to the stored description instead of surfacing an error.
+      if (error || data?.error) return "";
+      const caption = typeof data?.result === "string" ? data.result.trim() : "";
+      if (!caption) return "";
+      try { localStorage.setItem(captionCacheKey, caption); } catch { /* Storage is optional. */ }
+      return caption;
     },
   });
   const highlightedDescription = showHighlightedDescription
-    ? aiSalesArticle || buildHighlightedSalesCopy(product)
+    ? storedHighlightedDescription || buildHighlightedSalesCopy(product)
     : "";
   const descriptionNeedsExpansion = highlightedDescription.length > 360;
   const visibleDescription =
@@ -207,24 +225,26 @@ const DealCard = ({
 
   return (
     <div
+      ref={ref}
       onClick={goToProductPage}
-      className={`deal-card ${homePresentation ? `home-deal-card home-deal-card--${homePresentation}` : ""} cursor-pointer group flex flex-col w-[180px] sm:w-[220px] md:w-auto shrink-0 snap-start overflow-hidden border border-[#E5E5E5] bg-white p-2 ${
+      className={`deal-card ${homePresentation ? `home-deal-card home-deal-card--${homePresentation}` : ""} cursor-pointer group flex flex-col w-[180px] sm:w-[220px] md:w-auto shrink-0 snap-start overflow-hidden border border-border bg-card p-2 ${
         cfg.cardStyle === "shadow" ? "shadow-lg" : ""
       }`}
       style={{ borderRadius: `${cardRadius}px` }}
     >
       {/* Editorial full-bleed image tile */}
       <div
-        className={`deal-card__media relative ${RATIO_CLASS[cfg.imageRatio]} ${homePresentation ? "min-h-0 flex-1" : ""} overflow-hidden bg-white`}
+        className={`deal-card__media relative ${RATIO_CLASS[cfg.imageRatio]} ${homePresentation ? "min-h-0 flex-1" : ""} overflow-hidden bg-card`}
         style={{ borderRadius: `${cardRadius}px` }}
       >
         {product.isHidden && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70">
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background/70">
             <span className="text-[10px] uppercase tracking-[0.24em] text-foreground border border-foreground/40 px-3 py-1 bg-background">
               Expired
             </span>
           </div>
         )}
+        <Link to={productHref} onClick={(e) => e.stopPropagation()} className="block h-full w-full" aria-label={product.title}>
         <img
           src={product.image}
           alt={product.title}
@@ -236,12 +256,19 @@ const DealCard = ({
             (e.target as HTMLImageElement).src = "/placeholder.svg";
           }}
         />
+        </Link>
 
         {/* Bottom overlay wash — appears on hover, holds the CTA */}
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
         {/* Top-left NEW / saved / discount marks */}
-        {showBadge === "new" && cfg.showNewBadge && (
+        {isCustomizableProduct(product) && (
+          <span className="absolute left-0 top-10 z-10 inline-flex max-w-full items-center gap-1 bg-primary px-2 py-1 text-[9px] font-bold text-primary-foreground">
+            <Shirt className="h-3 w-3 shrink-0" aria-hidden="true" /> Customizable
+          </span>
+        )}
+        {homePresentation === "feature" && <span className="home-spotlight-badge">SPOTLIGHT</span>}
+        {homePresentation !== "feature" && showBadge === "new" && cfg.showNewBadge && (
           <span
             style={{ backgroundColor: cfg.badgeBg, color: cfg.badgeText }}
             className="absolute top-3 left-3 text-[9px] font-bold uppercase tracking-[0.22em] px-2.5 py-1">
@@ -253,10 +280,18 @@ const DealCard = ({
             <span className="text-primary">♥</span> {savedCount}
           </span>
         )}
-        {!showBadge && !product.isHidden && product.discountPercent > 0 && cfg.showDiscountBadge && (
+        {flash && !product.isHidden && (
+          <span
+            className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1 bg-destructive px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-destructive-foreground"
+            aria-label={`Flash sale ends in ${formatCountdown(flash.remaining)}`}
+          >
+            Flash sale · <span className="tabular-nums">{formatCountdown(flash.remaining)}</span>
+          </span>
+        )}
+        {homePresentation !== "feature" && !showBadge && !flash && !product.isHidden && product.discountPercent > 0 && cfg.showDiscountBadge && (
           <span
             style={{ backgroundColor: cfg.badgeBg, color: cfg.badgeText }}
-            className="absolute top-3 left-3 text-[10px] font-bold tracking-wider px-2.5 py-1">
+            className="home-discount-badge absolute top-3 left-3 text-[10px] font-bold tracking-wider px-2.5 py-1">
             −{product.discountPercent}%
           </span>
         )}
@@ -269,29 +304,25 @@ const DealCard = ({
         )}
 
         {homePresentation === "feature" && (
-          <div className="home-feature-story pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/75 via-black/30 to-transparent px-7 pb-7 pt-24 text-right text-white lg:block">
-            <p className="ml-auto max-w-[12ch] font-display text-[clamp(1.9rem,2.7vw,3.4rem)] italic leading-[0.92] tracking-tight">
-              Fresh Feed spotlight.
-            </p>
-            <p className="ml-auto mt-3 max-w-[24ch] text-[10px] uppercase tracking-[0.18em] text-white/85">
-              {product.brand || "A style worth discovering."}
-            </p>
+          <div className="home-feature-story pointer-events-none absolute inset-x-0 bottom-0 text-right">
+            <p className="ml-auto font-display italic">{aiSpotlightCaption || product.title.split(/[,|]/)[0].split(/\s+/).slice(0, 7).join(" ")}</p>
+            <p className="ml-auto mt-3">{product.brand || product.category} · The curator edit</p>
           </div>
         )}
 
         {/* Hover CTA over image */}
         {cfg.showHoverCta && (
-        <button
+        <Button variant="ghost"
           onClick={goToAmazon}
           className="deal-card-editorial-action hidden md:block absolute left-1/2 bottom-4 -translate-x-1/2 px-5 py-2.5 rounded-full bg-white text-black text-[10px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 whitespace-nowrap"
         >
           {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
-        </button>
+        </Button>
         )}
       </div>
 
       {/* Editorial info block — serif title, curator italic byline */}
-      <div className={`${homePresentation ? "pt-2.5 md:pt-3" : "pt-4 md:pt-5"} px-0.5 flex flex-col ${homePresentation ? "" : "flex-1"}`}>
+      <div className={`deal-card-info ${homePresentation ? "pt-2.5 md:pt-3" : "pt-4 md:pt-5"} px-0.5 flex flex-col ${homePresentation ? "" : "flex-1"}`}>
         {cfg.showBrand && product.brand && (() => {
           const inner = product.brandLogo ? (
             <img
@@ -306,7 +337,7 @@ const DealCard = ({
             </span>
           );
           return product.brandSlug ? (
-            <button
+            <Button variant="ghost"
               onClick={(e) => {
                 e.stopPropagation();
                 navigate(`/brand/${product.brandSlug}`);
@@ -315,7 +346,7 @@ const DealCard = ({
               aria-label={product.brand}
             >
               {inner}
-            </button>
+            </Button>
           ) : (
             <span className="mb-1 flex items-center">{inner}</span>
           );
@@ -323,14 +354,16 @@ const DealCard = ({
 
         {cfg.showTitle && (
           <h3 className={`deal-card-editorial-copy deal-card-editorial-title text-[11px] md:text-[12px] text-foreground leading-relaxed ${CLAMP_CLASS[cfg.titleLines] || "line-clamp-2"} font-normal`}>
-            {product.title}
+            <Link to={productHref} onClick={(e) => e.stopPropagation()} className="hover:underline underline-offset-2">
+              {product.title}
+            </Link>
           </h3>
         )}
 
 
         {/* Curator byline */}
         {cfg.showCurator && (curator.slug ? (
-          <button
+          <Button variant="ghost"
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/shop/${curator.slug}`);
@@ -338,7 +371,7 @@ const DealCard = ({
             className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground hover:text-foreground transition-colors"
           >
             curated by <span>{curator.name}</span>
-          </button>
+          </Button>
         ) : (
           <p className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground">
             curated by {curator.name}
@@ -349,12 +382,12 @@ const DealCard = ({
         <div className="price-typography mt-2.5 flex items-baseline gap-2">
           {cfg.showPrice && (
             <span className="text-[13px] md:text-[14px] font-semibold text-foreground tracking-tight">
-              {product.bestPrice > 0 ? formatPrice(product.bestPrice) : "View"}
+              {displayPrice > 0 ? formatPrice(displayPrice) : "View"}
             </span>
           )}
-          {cfg.showOriginalPrice && product.originalPrice > product.bestPrice && (
+          {(cfg.showOriginalPrice || flash) && wasPrice > displayPrice && (
             <span className="text-[11px] text-muted-foreground line-through">
-              {formatPrice(product.originalPrice)}
+              {formatPrice(wasPrice)}
             </span>
           )}
           {cfg.showRating && rating > 0 && (
@@ -368,17 +401,17 @@ const DealCard = ({
 
         {/* Mobile persistent CTA */}
         {cfg.showMobileCta && !homePresentation && (
-        <button
+        <Button variant="ghost"
           onClick={goToAmazon}
           className="deal-card-editorial-action mt-3 md:hidden w-full text-[9px] py-2.5 border border-foreground text-foreground hover:bg-foreground hover:text-background transition-colors"
         >
           {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
-        </button>
+        </Button>
         )}
 
         {/* AI preview options */}
         {cfg.showVisualize && !homePresentation && (capability.tryOn || capability.room) && (
-          <button
+          <Button variant="ghost"
             onClick={(e) => {
               e.stopPropagation();
               setVisualizeMode(capability.tryOn ? "tryon" : "room");
@@ -394,41 +427,41 @@ const DealCard = ({
                 <Sofa className="h-3.5 w-3.5" /> View in Room
               </>
             )}
-          </button>
+          </Button>
         )}
 
         {homePresentation && (
-          <div className="home-card-action deal-card-editorial-action mt-3 grid w-full grid-cols-1 border-t border-[#E5E5E5] bg-[#F7F7F5] text-[9px] text-foreground sm:grid-cols-[1fr_auto]">
-            <button
+          <div className="home-card-action deal-card-editorial-action mt-3 grid w-full grid-cols-1 border-t border-border bg-secondary text-[9px] text-foreground sm:grid-cols-[1fr_auto]">
+            <Button variant="ghost"
               onClick={(event) => void goToAmazon(event)}
-              className="flex min-w-0 items-center justify-center gap-2 px-2 py-2.5 transition-colors hover:bg-[#EEEEEB]"
+              className="flex min-w-0 items-center justify-center gap-2 px-2 py-2.5 transition-colors hover:bg-muted"
             >
               {isOwnStore ? <ShoppingBag className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
               {isOwnStore ? cfg.ctaLabelOwn : cfg.ctaLabelAffiliate}
-            </button>
+            </Button>
             {cfg.showVisualize && (capability.tryOn || capability.room) && (
-              <button
+              <Button variant="ghost"
                 onClick={(event) => {
                   event.stopPropagation();
                   setVisualizeMode(capability.tryOn ? "tryon" : "room");
                 }}
-                className="flex items-center justify-center gap-1.5 border-t border-[#E5E5E5] px-2 py-2.5 transition-colors hover:bg-[#EEEEEB] sm:border-l sm:border-t-0"
+                className="flex items-center justify-center gap-1.5 border-t border-border px-2 py-2.5 transition-colors hover:bg-muted sm:border-l sm:border-t-0"
                 aria-label={capability.tryOn ? "Try On" : "View in Room"}
               >
                 {capability.tryOn ? <Shirt className="h-3.5 w-3.5" /> : <Sofa className="h-3.5 w-3.5" />}
                 <span className="sm:hidden">{capability.tryOn ? "Try On" : "View in Room"}</span>
-              </button>
+              </Button>
             )}
           </div>
         )}
 
         {showHighlightedDescription && highlightedDescription && (
-          <p className="mt-3 flex-1 border-t border-foreground/10 pt-3 text-[12px] leading-[1.55] text-muted-foreground">
+          <p className="home-feature-description mt-3 flex-1 border-t border-foreground/10 pt-3 text-[12px] leading-[1.55] text-muted-foreground">
             {visibleDescription}
             {descriptionNeedsExpansion && (
               <>
                 {" "}
-                <button
+                <Button variant="ghost"
                   type="button"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -438,14 +471,13 @@ const DealCard = ({
                   aria-expanded={descriptionExpanded}
                 >
                   {descriptionExpanded ? "Less" : "More"}
-                </button>
+                </Button>
               </>
             )}
           </p>
         )}
 
-
-        <div className={`${homePresentation ? "mt-1.5" : "mt-auto"} pt-2`}>
+        <div className={`card-interactions ${homePresentation ? "mt-1.5" : "mt-auto"} pt-2`}>
           <ProductInteractions
             productId={product.id}
             productTitle={product.title}
@@ -478,6 +510,7 @@ const DealCard = ({
       )}
     </div>
   );
-};
+});
+DealCard.displayName = "DealCard";
 
 export default DealCard;

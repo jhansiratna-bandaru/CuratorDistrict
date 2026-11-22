@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchMainShopSlug } from "@/hooks/useManagedShops";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { rewriteAffiliateTag } from "@/hooks/useSubadmin";
 import { useShopCollections, linkProductToCollection } from "@/components/CollectionSelect";
-import { ENHANCE_STYLES, DEFAULT_ENHANCE_STYLE, promptForStyle } from "@/lib/enhanceStyles";
+import { DEFAULT_ENHANCE_STYLE } from "@/lib/enhanceStyles";
+import { useEnhanceStyles } from "@/hooks/useEnhanceStyles";
 import { Bot, Send, Loader2, CheckCircle2, XCircle, Wand2, ImageIcon, Sparkles } from "lucide-react";
 
 
@@ -55,6 +57,7 @@ const AiProductChatTab = ({
     },
   ]);
   const [input, setInput] = useState("");
+  const { styles: enhanceStyles, promptFor } = useEnhanceStyles();
   const [busy, setBusy] = useState(false);
   const [aiRewrite, setAiRewrite] = useState(true);
   const [enhanceImage, setEnhanceImage] = useState(true);
@@ -90,7 +93,7 @@ const AiProductChatTab = ({
         return;
       }
 
-      // Admin mode — publish into the admin's own shop, falling back to the main house shop.
+      // Admin mode — publish into the admin's own shop, falling back to the main shop chosen in Managed Shops.
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id;
       let resolved: any = null;
@@ -100,12 +103,15 @@ const AiProductChatTab = ({
         resolved = data;
       }
       if (!resolved) {
-        const { data } = await supabase
-          .from("subadmin_profiles")
-          .select("user_id, display_name")
-          .ilike("shop_slug", "%nyrahomeco%")
-          .maybeSingle();
-        resolved = data;
+        const mainSlug = await fetchMainShopSlug();
+        if (mainSlug) {
+          const { data } = await supabase
+            .from("subadmin_profiles")
+            .select("user_id, display_name")
+            .eq("shop_slug", mainSlug)
+            .maybeSingle();
+          resolved = data;
+        }
       }
       if (resolved) {
         setShopOwnerId(resolved.user_id as string);
@@ -218,7 +224,7 @@ const AiProductChatTab = ({
             image_url: bestImage,
             title,
             description,
-            prompt: promptForStyle(enhanceStyle),
+            prompt: promptFor(enhanceStyle),
 
 
           },
@@ -367,7 +373,7 @@ const AiProductChatTab = ({
 
   const StepRow = ({ s }: { s: Step }) => (
     <div className="flex items-center gap-2 text-xs">
-      {s.state === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />}
+      {s.state === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-deal-green shrink-0" />}
       {s.state === "running" && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />}
       {s.state === "error" && <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />}
       {s.state === "pending" && <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40 mx-1 shrink-0" />}
@@ -380,7 +386,7 @@ const AiProductChatTab = ({
     <div className="flex flex-col h-[calc(100vh-140px)] max-w-4xl">
       <div className="mb-4">
         <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-          <Bot className="h-5 w-5 text-primary" /> Product Assistant
+          <Bot className="h-5 w-5 text-primary" /> Product assistant
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
           Drop Amazon links — single or bulk. The assistant fetches, rewrites, picks &amp; enhances the photo, and publishes.
@@ -427,7 +433,7 @@ const AiProductChatTab = ({
             disabled={!enhanceImage}
             className="w-full px-3.5 py-2.5 rounded-xl bg-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
           >
-            {ENHANCE_STYLES.map((s) => (
+            {enhanceStyles.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>

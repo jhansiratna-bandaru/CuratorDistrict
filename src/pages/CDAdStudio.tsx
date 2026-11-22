@@ -739,7 +739,7 @@ export default function CDAdStudio() {
 
   // ── render ──
   return (
-    <div className="cd-ad-studio h-screen w-screen overflow-hidden flex flex-col font-sans">
+    <div className="cd-ad-studio h-dvh w-full overflow-hidden flex flex-col font-sans">
       {/* ── Top bar ── */}
       <header className="studio-header h-16 flex items-center gap-3 px-4 shrink-0 z-30">
         {/* Brand */}
@@ -827,7 +827,7 @@ export default function CDAdStudio() {
       </header>
 
       {/* ── Body ── */}
-      <div className="flex-1 flex min-h-0 min-w-0">
+      <div className="studio-body flex-1 flex min-h-0 min-w-0">
       <div className="flex-1 flex flex-col min-h-0 min-w-0">
       {tab === 'Image' ? (
         <ImageStudioPanel projectId={selectedProjectId} />

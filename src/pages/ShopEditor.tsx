@@ -163,12 +163,12 @@ export default function ShopEditor() {
     updateField({ socials: { ...(profile.socials || {}), [k]: v } });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="shop-editor min-h-screen bg-background">
       <BrandHeader />
 
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="min-w-0">
             <Link
               to={`/shop/${profile.shop_slug}`}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -180,11 +180,11 @@ export default function ShopEditor() {
               Customize how visitors see /shop/{profile.shop_slug}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               to={`/shop/${profile.shop_slug}`}
               target="_blank"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border text-sm hover:bg-secondary/60"
+              className="inline-flex whitespace-nowrap items-center gap-1.5 px-4 py-2 rounded-full border border-border text-sm hover:bg-secondary/60"
             >
               <ExternalLink className="h-3.5 w-3.5" /> Preview
             </Link>
@@ -213,15 +213,15 @@ export default function ShopEditor() {
                   }`}
                 >
                   <TemplatePreview template={t} shopName={profile.display_name || "Your Shop"} />
-                  <div className="p-3 border-t border-border/60 flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <div className="p-3 border-t border-border/60 flex flex-col items-start gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
                         {t.name}
                         {active && <span className="text-[10px] uppercase tracking-wider bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full">Selected</span>}
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">{t.description}</p>
                     </div>
-                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground shrink-0 pl-2">{t.vibe}</span>
+                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{t.vibe}</span>
                   </div>
                 </button>
               );

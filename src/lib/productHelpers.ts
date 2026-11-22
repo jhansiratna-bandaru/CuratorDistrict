@@ -1,5 +1,6 @@
 // Helper to compute derived product data from DB rows
 import type { Tables } from "@/integrations/supabase/types";
+import { groupPrintifyProducts, printifyOptions } from '@/lib/printifyGroups';
 
 type ProductRow = Tables<"products"> & {
   categories: { name: string; icon: string | null } | null;
@@ -16,6 +17,8 @@ export interface ProcessedProduct {
   fullDescription: string;
   image: string;
   images: string[];
+  /** Product videos shown with the photos on the product page. */
+  videos?: string[];
   category: string;
   categoryIcon: string;
   brand: string | null;
@@ -54,13 +57,17 @@ export interface ProcessedProduct {
   visualizeMode: "auto" | "tryon" | "room" | "off";
   /** Made to order and printed through Printify. */
   printifyEnabled: boolean;
+  /** Print partner for made-to-order items. */
+  podProvider: "printify" | "printful" | null;
   /** Shoppers upload their own artwork before buying. */
   allowCustomDesign: boolean;
   /** Short guidance shown next to the upload box. */
   customDesignNote: string | null;
+  variants?: ReturnType<typeof printifyOptions>;
 }
 
 export const processProduct = (p: ProductRow): ProcessedProduct => {
+  const variants = printifyOptions(p);
   const listings = (p.platform_listings || [])
     .filter((listing) => listing.in_stock && listing.platforms?.is_active !== false)
     .map((l) => ({
@@ -95,19 +102,20 @@ export const processProduct = (p: ProductRow): ProcessedProduct => {
 
   return {
     id: p.id,
-    title: cleanTitle,
+    title: variants.length ? cleanTitle.replace(/ — .*$/, '') : cleanTitle,
     shortDescription: p.short_description || "",
     fullDescription: p.full_description || "",
     image: primaryImage,
     images: allImages,
+    videos: ((p as any).video_urls || []).filter(Boolean),
     category: p.categories?.name || "Uncategorized",
     categoryIcon: p.categories?.icon || "📦",
     brand: (p as any).brands?.name ?? null,
     brandSlug: (p as any).brands?.slug ?? null,
     brandLogo: (p as any).brands?.logo_url ?? null,
-    bestPrice: bestListing.price,
-    originalPrice: maxOriginal,
-    discountPercent: discount,
+    bestPrice: variants.some(v => v.available) ? Math.min(...variants.filter(v => v.available).map(v => v.price)) : bestListing.price,
+    originalPrice: variants.length ? 0 : maxOriginal,
+    discountPercent: variants.length ? 0 : discount,
     bestPlatform: bestListing.platform,
     rating: Number(p.rating || bestListing.rating || 0),
     reviewCount: p.review_count || bestListing.reviewCount || 0,
@@ -126,11 +134,13 @@ export const processProduct = (p: ProductRow): ProcessedProduct => {
       ? (p as any).visualize_mode
       : "auto") as "auto" | "tryon" | "room" | "off",
     printifyEnabled: Boolean((p as any).printify_enabled),
+    podProvider: ((p as any).pod_provider ?? ((p as any).printify_enabled ? "printify" : null)) as any,
     allowCustomDesign: Boolean((p as any).allow_custom_design),
     customDesignNote: (p as any).custom_design_note ?? null,
+    variants,
   };
 };
 
 export const processProducts = (products: ProductRow[]): ProcessedProduct[] => {
-  return products.map(processProduct);
+  return groupPrintifyProducts(products).map(processProduct);
 };

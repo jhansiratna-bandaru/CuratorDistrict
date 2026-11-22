@@ -45,12 +45,12 @@ serve(async (req) => {
     const MODEL_ALIASES: Record<string, string> = {
       "narratrix-pro": "google/gemini-3-pro-image",
       "gemini-3-pro": "google/gemini-3-pro-image",
-      "nano-banana": "google/gemini-2.5-flash-image",
-      "nano-banana-2": "google/gemini-3.1-flash-image",
-      "gemini-flash-image": "google/gemini-2.5-flash-image",
+      "nano-banana": "google/gemini-3-pro-image",
+      "nano-banana-2": "google/gemini-3-pro-image",
+      "gemini-flash-image": "google/gemini-3-pro-image",
       "chatgpt-image": "openai/gpt-image-2",
       "gpt-image-2": "openai/gpt-image-2",
-      "gpt-image-mini": "openai/gpt-image-1-mini",
+      "gpt-image-mini": "openai/gpt-image-2.5-flare",
     };
     const rawModel = String(body?.model || "narratrix-pro").trim();
     const modelId = MODEL_ALIASES[rawModel] || (rawModel.includes("/") ? rawModel : MODEL_ALIASES["narratrix-pro"]);

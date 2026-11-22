@@ -9,6 +9,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCategories } from "@/hooks/useData";
 import { supabase } from "@/integrations/supabase/client";
 import logo from "@/assets/cd-logo.png";
+import { Button } from "@/components/ui/button";
+import { useDashboardLinks } from "@/hooks/useDashboardLinks";
 
 /**
  * Floating hamburger button + slide-in side drawer.
@@ -18,7 +20,8 @@ import logo from "@/assets/cd-logo.png";
 const SideMenu = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const dashboards = useDashboardLinks();
   const { data: categories } = useCategories();
   const [socialUrls, setSocialUrls] = useState<Record<string, string>>({});
 
@@ -166,17 +169,17 @@ const SideMenu = () => {
                       </span>
                       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/30 group-hover:text-accent transition-colors" />
                     </button>
-                    {isAdmin && (
-                      <button onClick={() => menuNavigate("/admin")} className="left-nav-item flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-primary hover:bg-white transition-all group">
+                    {dashboards.map(dashboard => (
+                      <Button key={dashboard.to} variant="ghost" onClick={() => menuNavigate(dashboard.to)} className="left-nav-item flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-primary hover:bg-background transition-all group">
                         <span className="flex items-center gap-3">
                           <span className="h-7 w-7 rounded-md bg-primary/5 flex items-center justify-center">
                             <Sparkles className="h-3.5 w-3.5 text-accent" />
                           </span>
-                          Admin Panel
+                          {dashboard.label}
                         </span>
                         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/30 group-hover:text-accent transition-colors" />
-                      </button>
-                    )}
+                      </Button>
+                    ))}
                     <button onClick={() => { signOut(); setMenuOpen(false); }} className="left-nav-item flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-destructive hover:bg-destructive/5 transition-all mt-1">
                       <span className="h-7 w-7 rounded-md bg-destructive/5 flex items-center justify-center">
                         <LogOut className="h-3.5 w-3.5" />

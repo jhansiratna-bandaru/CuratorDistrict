@@ -1,0 +1,139 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792773601808,
+      "tag": "0000_print_on_demand",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792775521715,
+      "tag": "0001_shop_pod_catalogue_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792926947842,
+      "tag": "0002_shop_pod_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793025039611,
+      "tag": "0003_stripe_own_shop_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793025706022,
+      "tag": "0004_lulu_live_book_fulfillment",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793073813261,
+      "tag": "0005_group_printify_import_variants",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793541984297,
+      "tag": "0006_printify_daily_incremental_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793542034743,
+      "tag": "0007_printify_manual_sync_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794887838461,
+      "tag": "0008_add_product_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795144579841,
+      "tag": "0009_create_home_discovery_tiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795188406156,
+      "tag": "0010_security_hardening_selected_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795188417881,
+      "tag": "0011_community_member_guard_invoker",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795348247079,
+      "tag": "0012_create_admin_email_templates_and_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795348341958,
+      "tag": "0013_admin_analytics_overview",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795349858165,
+      "tag": "0014_automatic_admin_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795352065242,
+      "tag": "0015_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795352192466,
+      "tag": "0016_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795353903372,
+      "tag": "0017_admin_growth_suite",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795355540871,
+      "tag": "0018_flash_sales_public_and_promo_checkout",
+      "breakpoints": true
+    }
+  ]
+}

@@ -146,6 +146,11 @@ var ENHANCE_STYLES = [
     prompt: `Lifestyle in-use editorial photograph of this exact product. Place it in a realistic, aspirational real-world setting where it is actually being used or naturally styled (sunlit home interior, kitchen counter, desk, bathroom shelf or outdoor scene matching the product's purpose). Natural window light, soft shadows, shallow depth of field, tasteful props, warm inviting magazine-quality colour grade. ${KEEP}`
   },
   {
+    id: "inhand",
+    label: "In-hand",
+    prompt: `Realistic photo of this exact product held naturally in a person's hand, close-up framing that shows true scale. Clean softly blurred background, natural daylight, well-groomed hands, authentic lifestyle feel. ${KEEP}`
+  },
+  {
     id: "studio",
     label: "Clean studio hero",
     prompt: `Premium studio hero shot of this exact product on a seamless neutral background. Soft diffused three-point lighting, gentle contact shadow, crisp e-commerce clarity, balanced colours. ${KEEP}`

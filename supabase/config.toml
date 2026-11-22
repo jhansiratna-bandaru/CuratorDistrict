@@ -59,3 +59,9 @@ verify_jwt = false
 
 [functions.make-reel-callback]
 verify_jwt = false
+
+[functions.studio-webhook]
+verify_jwt = false
+
+[functions.admin-alerts]
+verify_jwt = false
