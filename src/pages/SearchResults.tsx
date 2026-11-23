@@ -1,3 +1,4 @@
+import "@/styles/reference-ui.css";
 import { useSearchParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { SlidersHorizontal, X, ArrowUpDown, Sparkles } from "lucide-react";
@@ -161,7 +162,7 @@ const SearchResults = () => {
   );
 
   return (
-    <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+    <div className="home-header-style min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
       <SideMenu />
       <BrandHeader />
       {!query && !category && !resultLabel && <AiDiscoveryStrip />}
