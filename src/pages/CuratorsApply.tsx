@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import {
   Loader2, ArrowLeft, Sparkles, Check, User, AtSign, Phone, Globe,
-  Instagram, Youtube, Store, Users, Tag, Timer,
+  Instagram, Youtube, Store, Users, Tag, Link2,
 } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,7 @@ import banner1 from "@/assets/curator-banner-1.jpg";
 import banner2 from "@/assets/curator-banner-2.jpg";
 import banner3 from "@/assets/curator-banner-3.jpg";
 import texture from "@/assets/curator-texture.jpg";
+import { APPLICATION_REPLY_TIME } from "@/lib/sellerInfo";
 
 const BANNERS = [banner1, banner2, banner3];
 
@@ -35,6 +37,7 @@ const schema = z.object({
   audience_size: opt(60),
   message: opt(1500),
   seller_type: opt(60),
+  sells: opt(60),
 });
 
 type FormState = z.input<typeof schema>;
@@ -42,10 +45,10 @@ type FormState = z.input<typeof schema>;
 const EMPTY: FormState = {
   full_name: "", email: "", phone: "", country: "", desired_shop_name: "",
   instagram: "", tiktok: "", youtube: "", pinterest: "", website: "",
-  niche: "", audience_size: "", message: "", seller_type: "",
+  niche: "", audience_size: "", message: "", seller_type: "", sells: "",
 };
 
-const SEATS_LEFT = 48;
+const SELLS = ["My own products", "Products I love from other shops", "Both"];
 
 const SELLER_TYPES = ["Handmade seller", "Boutique owner", "Etsy / Shopify seller", "Influencer", "Niche creator", "Other"];
 
@@ -59,6 +62,8 @@ export default function CuratorsApply() {
   const [params] = useSearchParams();
   const refCode = (params.get("ref") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40) || null;
   const set = (k: keyof FormState) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  // Audience size only matters to people sharing other shops' products.
+  const sellsOwnOnly = form.sells === "My own products";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,9 +92,11 @@ export default function CuratorsApply() {
       website: nn(d.website),
       social_handle: nn(d.instagram) ?? nn(d.tiktok) ?? nn(d.website),
       niche: nn(d.niche),
-      audience_size: nn(d.audience_size),
+      audience_size: sellsOwnOnly ? null : nn(d.audience_size),
       message: nn(d.message),
-      seller_type: nn(d.seller_type),
+      // Kept in the existing seller_type column so no database change is needed,
+      // e.g. "My own products · Handmade seller".
+      seller_type: nn([d.sells, d.seller_type].filter((v) => v && v.trim()).join(" · ")),
       referral_code: refCode,
     }] as any);
     setBusy(false);
@@ -102,6 +109,10 @@ export default function CuratorsApply() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <Helmet>
+        <title>Apply to open a shop | Curator District</title>
+        <meta name="description" content="Open your shop on Curator District. Sell your own products, share finds you love, or both." />
+      </Helmet>
       <BrandHeader /><MobileBottomNav />
       <main className="flex-1">
         <RotatingBanner images={BANNERS} className="border-b border-border">
@@ -110,32 +121,16 @@ export default function CuratorsApply() {
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </Link>
 
-            {/* Seats countdown */}
-            <div className="mb-8 rounded-2xl border border-primary/30 bg-background/70 backdrop-blur-md px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-              <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-primary font-semibold">
-                <Timer className="h-3.5 w-3.5" /> Limited intake
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-3xl md:text-4xl tabular-nums leading-none text-foreground">
-                  {SEATS_LEFT}
-                </span>
-                <span className="text-sm text-muted-foreground">seats available</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground sm:ml-auto sm:text-right">
-                Only {SEATS_LEFT} founding curator seats remain — applications are reviewed in the order they arrive.
-              </p>
-            </div>
-
             <div className="max-w-2xl">
               <p className="editorial-eyebrow text-muted-foreground mb-4 flex items-center gap-2">
-                <Sparkles className="h-3.5 w-3.5" /> Become a Curator
+                <Sparkles className="h-3.5 w-3.5" /> Open a shop
               </p>
               <h1 className="font-serif text-4xl md:text-6xl leading-[1.05] text-foreground">
                 Open your own <em className="italic">shop</em> on Curator District.
               </h1>
               <p className="mt-5 text-sm md:text-base text-muted-foreground">
-                Hand-pick the finds you actually love, share them with our community, and earn on every sale.
-                Applications are reviewed personally — the more you tell us, the faster we can say yes.
+                Sell your own products, share finds you love, or both. We read every application ourselves
+                and reply within {APPLICATION_REPLY_TIME}. The more you tell us, the faster we can say yes.
               </p>
             </div>
           </div>
@@ -158,10 +153,10 @@ export default function CuratorsApply() {
               </div>
               <h2 className="font-serif text-2xl md:text-3xl mt-6 text-foreground">Thank you.</h2>
               <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto">
-                Your application is in. We'll personally reach out within 1–2 days to help set up your free shop. In the meantime, keep browsing the finds.
+                Your application is in. We'll reach out within {APPLICATION_REPLY_TIME} to help set up your free shop. In the meantime, have a look around.
               </p>
               <Link to="/" className="inline-block mt-8 px-8 py-3 border border-foreground text-[11px] uppercase tracking-[0.24em] hover:bg-foreground hover:text-background transition">
-                Back to deals
+                Back to the shop
               </Link>
             </div>
           ) : (
@@ -174,19 +169,33 @@ export default function CuratorsApply() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Full name" required icon={User} value={form.full_name!} onChange={set("full_name")} placeholder="Ada Lovelace" />
                   <Field label="Email address" required type="email" icon={AtSign} value={form.email!} onChange={set("email")} placeholder="ada@example.com" />
-                  <Field label="Mobile number" required type="tel" icon={Phone} value={form.phone!} onChange={set("phone")} placeholder="+91 98765 43210" />
-                  <Field label="Country / city" icon={Globe} value={form.country!} onChange={set("country")} placeholder="Hyderabad, India" />
+                  <Field label="Mobile number" required type="tel" icon={Phone} value={form.phone!} onChange={set("phone")} placeholder="+1 (555) 123-4567" />
+                  <Field label="Country / city" icon={Globe} value={form.country!} onChange={set("country")} placeholder="Austin, Texas" />
                 </div>
               </Card>
 
               <Card
                 step="02"
                 title="Your shop"
-                subtitle="What you'd curate and who follows you."
+                subtitle="What you sell and where you sell it now."
               >
+                <div className="mb-5">
+                  <Label icon={Store}>What will you sell?</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {SELLS.map((a) => (
+                      <button key={a} type="button" aria-pressed={form.sells === a} onClick={() => set("sells")(form.sells === a ? "" : a)}
+                        className={`px-4 py-2 rounded-full text-[11px] uppercase tracking-[0.16em] border transition ${form.sells === a ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:border-foreground hover:text-foreground"}`}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Preferred shop name" icon={Store} value={form.desired_shop_name!} onChange={set("desired_shop_name")} placeholder="curatordistrict.com/shop/yourname" />
                   <Field label="Niche / focus" icon={Tag} value={form.niche!} onChange={set("niche")} placeholder="Beauty, Tech, Home…" />
+                  <div className="md:col-span-2">
+                    <Field label="Where do you sell now?" icon={Link2} value={form.website!} onChange={set("website")} placeholder="Your Amazon, Etsy or Shopify link" />
+                  </div>
                 </div>
                 <div className="mt-5">
                   <Label icon={Store}>I am a…</Label>
@@ -199,7 +208,7 @@ export default function CuratorsApply() {
                     ))}
                   </div>
                 </div>
-                <div className="mt-5">
+                {!sellsOwnOnly && <div className="mt-5">
                   <Label icon={Users}>Total audience size</Label>
                   <div className="flex flex-wrap gap-2">
                     {AUDIENCE.map((a) => (
@@ -217,22 +226,19 @@ export default function CuratorsApply() {
                       </button>
                     ))}
                   </div>
-                </div>
+                </div>}
               </Card>
 
               <Card
                 step="03"
                 title="Social handles"
-                subtitle="Add every platform you're active on — at least one helps a lot."
+                subtitle="Add the ones you use. Even one helps us get to know you."
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Instagram" icon={Instagram} value={form.instagram!} onChange={set("instagram")} placeholder="@yourhandle" />
                   <Field label="TikTok" value={form.tiktok!} onChange={set("tiktok")} placeholder="@yourhandle" />
                   <Field label="YouTube" icon={Youtube} value={form.youtube!} onChange={set("youtube")} placeholder="youtube.com/@channel" />
                   <Field label="Pinterest" value={form.pinterest!} onChange={set("pinterest")} placeholder="pinterest.com/you" />
-                  <div className="md:col-span-2">
-                    <Field label="Website / blog" icon={Globe} value={form.website!} onChange={set("website")} placeholder="https://…" />
-                  </div>
                 </div>
               </Card>
 
@@ -247,7 +253,7 @@ export default function CuratorsApply() {
                   maxLength={1500}
                   value={form.message}
                   onChange={(e) => set("message")(e.target.value)}
-                  placeholder="What kind of deals would you curate? Why would your community love this?"
+                  placeholder="Tell us about your products or the finds you'd share, and why our shoppers would love them."
                   className="w-full px-4 py-3 rounded-xl bg-secondary/50 border border-border text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-foreground focus:border-foreground transition"
                 />
                 <p className="mt-2 text-[11px] text-muted-foreground text-right">{(form.message || "").length}/1500</p>
@@ -262,7 +268,7 @@ export default function CuratorsApply() {
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />} Submit application
                 </button>
                 <p className="text-[11px] text-muted-foreground">
-                  We review every application personally. Expect a reply within 3–5 days.
+                  We read every application ourselves and reply within {APPLICATION_REPLY_TIME}.
                 </p>
               </div>
             </form>

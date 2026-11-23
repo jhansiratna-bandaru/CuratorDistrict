@@ -4,6 +4,7 @@ import BrandHeader from "@/components/BrandHeader";
 import Footer from "@/components/Footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import SideMenu from "@/components/SideMenu";
+import { Helmet } from "react-helmet-async";
 
 type Tier = "free" | "pro" | "enterprise";
 type Row = { icon: any; label: string; desc: string; plans: Record<Tier, boolean> };
@@ -36,6 +37,10 @@ const Cell = ({ ok }: { ok: boolean }) =>
 const Pricing = () => {
   return (
     <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+      <Helmet>
+        <title>Pricing | Curator District</title>
+        <meta name="description" content="Start free on Curator District. Upgrade to Pro for assisted social posts, reels and analytics." />
+      </Helmet>
       <SideMenu />
       <BrandHeader />
 

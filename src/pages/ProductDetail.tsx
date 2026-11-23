@@ -24,6 +24,17 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useFlashSale, formatCountdown } from "@/hooks/useFlashSales";
+import { Helmet } from "react-helmet-async";
+
+const formatPriceTime = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString("en-US", {
+    month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+};
 
 const ProductDetail = () => {
   const { id, slug } = useParams<{ id?: string; slug?: string }>();
@@ -163,9 +174,18 @@ const ProductDetail = () => {
   const lowestPrice = product.listings.length > 0
     ? Math.min(...product.listings.map((l) => l.price))
     : 0;
+  // Amazon asks that its prices show when they were last checked.
+  const amazonPriceListing = product.storeType === "affiliate"
+    ? product.listings.find((l) => /amazon/i.test(l.platform) || /amazon|amzn/i.test(l.affiliateUrl || ""))
+    : undefined;
+  const amazonPriceAsOf = formatPriceTime(amazonPriceListing?.priceFetchedAt);
 
   return (
     <div className="min-h-screen flex flex-col pb-16 md:pb-0">
+      <Helmet>
+        <title>{`${product.title} | Curator District`}</title>
+        <meta name="description" content={(product.shortDescription || product.fullDescription || product.title).slice(0, 155)} />
+      </Helmet>
       <><SideMenu /><BrandHeader /></>
       <main className="flex-1 container mx-auto px-4 py-6">
         <Link to="/search?q=" className="inline-flex items-center gap-1 text-xs text-primary hover:underline mb-5">
@@ -235,6 +255,11 @@ const ProductDetail = () => {
                 </>
               )}
             </div>
+            {amazonPriceAsOf && (
+              <p className="text-[11px] text-muted-foreground">
+                Amazon price as of {amazonPriceAsOf}. Prices can change. The price on Amazon when you buy is the one you pay.
+              </p>
+            )}
             {flash && (
               <p className="inline-flex items-center gap-2 bg-destructive px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-destructive-foreground" role="status">
                 Flash sale · ends in <span className="tabular-nums">{formatCountdown(flash.remaining)}</span>

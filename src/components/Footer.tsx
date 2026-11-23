@@ -35,7 +35,7 @@ const Footer = () => {
       items: [
         { label: "About", to: "/" },
         { label: "Subscribe", to: "/subscribe" },
-        { label: "Sign In", to: "/admin/login" },
+        { label: "Sign In", to: "/login" },
         { label: "Profile", to: "/profile" },
       ],
     },

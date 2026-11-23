@@ -66,6 +66,20 @@ export interface ProcessedProduct {
   variants?: ReturnType<typeof printifyOptions>;
 }
 
+/**
+ * Tidy titles copied straight from an Amazon page, which look like
+ * "Amazon.com: Linen Throw Pillow Cover : Home & Kitchen".
+ * Drops the "Amazon.com:" start and, for those titles, the department at the end.
+ */
+export const cleanProductTitle = (raw: string): string => {
+  const title = (raw || "").trim();
+  const prefix = /^Amazon[\w.]*\s*[:：\-–]\s*/i;
+  if (!prefix.test(title)) return title;
+  const withoutPrefix = title.replace(prefix, "");
+  const withoutDepartment = withoutPrefix.replace(/\s+:\s+[^:]+$/, "").trim();
+  return withoutDepartment || withoutPrefix.trim();
+};
+
 export const processProduct = (p: ProductRow): ProcessedProduct => {
   const variants = printifyOptions(p);
   const listings = (p.platform_listings || [])
@@ -97,8 +111,7 @@ export const processProduct = (p: ProductRow): ProcessedProduct => {
   const extraImages = (p as any).image_urls || [];
   const allImages = [primaryImage, ...extraImages.filter((u: string) => u && u !== primaryImage)];
 
-  // Strip Amazon prefixes like "Amazon.in : ", "Amazon.com : ", etc.
-  const cleanTitle = p.title.replace(/^Amazon[\w.]*\s*[:：\-–]\s*/i, '').trim();
+  const cleanTitle = cleanProductTitle(p.title);
 
   return {
     id: p.id,

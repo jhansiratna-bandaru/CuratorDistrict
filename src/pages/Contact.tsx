@@ -5,6 +5,7 @@ import LegalPageLayout, { LegalSection } from "@/components/LegalPageLayout";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { APPLICATION_REPLY_TIME } from "@/lib/sellerInfo";
 
 const EMAIL = "hello@curatordistrict.com";
 
@@ -39,7 +40,7 @@ const Contact = () => {
           <Mail className="h-4 w-4 text-primary" />
           <a className="text-foreground underline underline-offset-4" href={`mailto:${EMAIL}`}>{EMAIL}</a>
         </p>
-        <p>We aim to reply within 2–3 working days. Curator applications are reviewed in 3–5 days.</p>
+        <p>We aim to reply within 2–3 working days. We reply to shop applications within {APPLICATION_REPLY_TIME}.</p>
       </LegalSection>
 
       <div className="grid sm:grid-cols-3 gap-4">

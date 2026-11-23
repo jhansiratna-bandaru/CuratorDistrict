@@ -25,6 +25,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 
 /**
  * Full curator storefront page.
@@ -72,6 +73,8 @@ export default function SubshopPage() {
   const canEdit = !!(isOwner || isAdmin);
 
   const processed = useMemo(() => (products ?? []).map(processProduct), [products]);
+  // Only shops that list Amazon/affiliate finds need the Amazon Associate note.
+  const hasAffiliateProducts = processed.some((p) => p.storeType !== "own");
 
   // Curator-created collections (from Shop Studio) + their product membership
   const { data: curatedCollections } = useQuery({
@@ -209,6 +212,10 @@ export default function SubshopPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <Helmet>
+        <title>{`${shop.display_name} | Curator District`}</title>
+        <meta name="description" content={(tagline || bio || `Shop ${shop.display_name} on Curator District.`).slice(0, 155)} />
+      </Helmet>
       <SideMenu />
       <BrandHeader /><MobileBottomNav />
 
@@ -447,26 +454,19 @@ export default function SubshopPage() {
             </ul>
           </div>
 
-          {(bio || tagline) && (
+          {/* The bio and tagline already show in the banner above, so they aren't repeated here. */}
+
+          {hasAffiliateProducts && (
             <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-4">
               <h3 className="left-nav-label text-muted-foreground mb-2">
-                About {shop.display_name}
+                Affiliate Disclosure
               </h3>
-              <p className="left-nav-item text-foreground/75 leading-relaxed line-clamp-6">
-                {bio || tagline}
+              <p className="left-nav-item text-muted-foreground leading-relaxed">
+                As an Amazon Associate, this curator earns from qualifying purchases at no extra cost
+                to you.
               </p>
             </div>
           )}
-
-          <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-4">
-            <h3 className="left-nav-label text-muted-foreground mb-2">
-              Affiliate Disclosure
-            </h3>
-            <p className="left-nav-item text-muted-foreground leading-relaxed">
-              As an Amazon Associate, this curator earns from qualifying purchases at no extra cost
-              to you.
-            </p>
-          </div>
 
           {brands.length > 0 && (
             <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-4">

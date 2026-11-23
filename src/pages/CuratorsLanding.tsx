@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import {
   Store, Users, Megaphone, Percent, CalendarHeart, Crown, ArrowRight, Check, Sparkles,
   Scissors, ShoppingBag, Instagram, Package, Gift, BookOpen,
@@ -10,16 +11,21 @@ import RotatingBanner from "@/components/RotatingBanner";
 import banner1 from "@/assets/curator-banner-1.jpg";
 import banner2 from "@/assets/curator-banner-2.jpg";
 import banner3 from "@/assets/curator-banner-3.jpg";
+import { APPLICATION_REPLY_TIME, PRO_PLAN_PRICE, SELLER_FEES } from "@/lib/sellerInfo";
 
 const BANNERS = [banner1, banner2, banner3];
 
 const BENEFITS = [
   { icon: Store, title: "Free shop setup", body: "Your own storefront at curatordistrict.com/shop/yourname — live in minutes, no code, no hosting bills." },
-  { icon: Percent, title: "Lower commissions", body: "Keep more of every sale. No paid plan needed to start selling or curating." },
+  {
+    icon: Percent,
+    title: SELLER_FEES.commission ? `${SELLER_FEES.commission} commission` : "Keep more of every sale",
+    body: "No paid plan needed to start selling or curating. Every fee is listed below.",
+  },
   { icon: Users, title: "Social curator network", body: "Join groups, chat and collaborate with sellers and creators who share your niche." },
   { icon: CalendarHeart, title: "Networking events", body: "Live shopping shows, collab drops and curator meet-ups to grow your audience together." },
   { icon: Crown, title: "Lifelong influencer perks", body: "Founding curators keep their perks for life — priority placement, badges and early features." },
-  { icon: Megaphone, title: "Built-in promotion", body: "AI posters, carousels and reels for every product, plus discovery inside Curator District." },
+  { icon: Megaphone, title: "Built-in promotion", body: "Every product gets found inside Curator District. Pro adds AI posts, carousels and reels." },
 ];
 
 const WHO = [
@@ -41,12 +47,25 @@ const FAQ = [
   ["Is it really free?", "Yes. Opening and running your shop costs nothing to start."],
   ["Do I need my own products?", "No. You can sell your own products, curate affiliate finds, or both."],
   ["I already sell on Etsy or Shopify — can I join?", "Absolutely. Curator District adds a new audience and community on top of your existing store."],
-  ["How long does setup take?", "Most shops are ready the same day once your application is approved."],
+  ["How long does setup take?", `We reply to applications within ${APPLICATION_REPLY_TIME}. Once you're approved, most shops are ready the same day.`],
 ];
+
+// Rows with no value yet stay hidden (see SELLER_FEES in src/lib/sellerInfo.ts).
+const COST_ROWS: [string, string | null][] = [
+  ["Opening your shop", "Free"],
+  ["Commission on your sales", SELLER_FEES.commission],
+  ["Card processing", SELLER_FEES.cardProcessing],
+  ["Pro tools", `${PRO_PLAN_PRICE} if you want them. You never need Pro to sell.`],
+];
+const COSTS = COST_ROWS.filter((row): row is [string, string] => Boolean(row[1]));
 
 export default function CuratorsLanding() {
   return (
     <div className="min-h-screen flex flex-col bg-background pb-16 md:pb-0">
+      <Helmet>
+        <title>Open your shop for free | Curator District</title>
+        <meta name="description" content="Open a free shop on Curator District. Sell your own products, share finds you love, and grow with a community of independent sellers." />
+      </Helmet>
       <BrandHeader />
       <main className="flex-1">
         <RotatingBanner images={BANNERS} className="border-b border-border">
@@ -102,6 +121,24 @@ export default function CuratorsLanding() {
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="pb-16 md:pb-24">
+          <div className="container mx-auto px-5 md:px-10 max-w-3xl">
+            <p className="editorial-eyebrow text-muted-foreground mb-3">What it costs</p>
+            <h2 className="font-display text-3xl md:text-4xl text-foreground">No surprises.</h2>
+            <dl className="mt-8 divide-y divide-border border-y border-border text-sm">
+              {COSTS.map(([label, value]) => (
+                <div key={label} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 py-4">
+                  <dt className="font-semibold text-foreground">{label}</dt>
+                  <dd className="text-muted-foreground sm:text-right">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <Link to="/pricing" className="mt-5 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:underline underline-offset-4">
+              See every plan <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </section>
 
