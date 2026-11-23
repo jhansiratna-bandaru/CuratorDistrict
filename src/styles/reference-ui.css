@@ -401,3 +401,47 @@
   .admin-interface .admin-main .flex.items-center.gap-2:has(> button + button + button) { flex-wrap: wrap; }
   .admin-interface .admin-main .overflow-x-auto { -webkit-overflow-scrolling: touch; }
 }
+
+
+/* Home-style menu bar, reused on other pages (e.g. All Products). */
+.home-header-style > header {
+  --background: 0 0% 100%;
+  --foreground: 25 15% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 25 15% 10%;
+  --muted-foreground: 28 8% 44%;
+  --primary: 32 58% 42%;
+  --primary-foreground: 0 0% 100%;
+  --border: 0 0% 92%;
+  --secondary: 0 0% 97%;
+  --secondary-foreground: 25 15% 10%;
+  --reference-selected: 32 40% 91%;
+  --reference-discount: 43 72% 49%;
+  --reference-image-ink: 0 0% 4%;
+  --reference-image-copy: 0 0% 100%;
+  --reference-shadow: 0 2px 12px hsl(25 15% 10% / .025);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  letter-spacing: 0;
+}
+.home-header-style > header > div { padding-inline: 2.4%; }
+.home-header-style > header > div > div { height: 70px; }
+.home-header-style > header a[aria-label="Curator District home"] > img { height: 48px; animation: none; }
+.home-header-style > header a[aria-label="Curator District home"] > span { font-size: 24px; }
+.home-header-style > header nav { gap: 24px; white-space: nowrap; }
+.home-header-style > header nav > a,
+.home-header-style > header nav > div > button { font-size: 13px; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .home-header-style > header a[aria-label="Curator District home"] > img { height: 38px; margin-right: 7px; }
+  .home-header-style > header a[aria-label="Curator District home"] > span { font-size: 20px; }
+  .home-header-style > header nav { gap: 12px; }
+  .home-header-style > header nav > a,
+  .home-header-style > header nav > div > button { font-size: 11px; }
+  .home-header-style > header button[aria-label="Account"] { font-size: 10px; padding-inline: 10px; height: 32px; }
+  .home-header-style > header button[aria-label="Search"],
+  .home-header-style > header button[aria-label="Menu"],
+  .home-header-style > header button[aria-label^="Theme"],
+  .home-header-style > header a[aria-label="Instagram"],
+  .home-header-style > header a[aria-label="WhatsApp"],
+  .home-header-style > header a[aria-label="X"] { width: 28px; height: 28px; }
+  .home-header-style > header > div > div > div:last-child { gap: 5px; }
