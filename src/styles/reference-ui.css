@@ -445,3 +445,4 @@
   .home-header-style > header a[aria-label="WhatsApp"],
   .home-header-style > header a[aria-label="X"] { width: 28px; height: 28px; }
   .home-header-style > header > div > div > div:last-child { gap: 5px; }
+}
