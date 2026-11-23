@@ -23,6 +23,7 @@ import {
   Heart,
   Settings,
   Search,
+  Sparkles,
 } from "lucide-react";
 
 /**
@@ -360,8 +361,19 @@ export default function SubshopPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={`Search in ${shop.display_name}…`}
-              className="w-72 pl-9 pr-3 py-2 text-sm rounded-full bg-secondary/60 border border-border focus:outline-none focus:ring-1 focus:ring-foreground/40"
+              className="w-80 pl-9 pr-24 py-2 text-sm rounded-full bg-secondary/60 border border-border focus:outline-none focus:ring-1 focus:ring-foreground/40"
             />
+            <button
+              type="button"
+              onClick={() => {
+                const v = searchTerm.trim();
+                navigate(v ? `/ai?q=${encodeURIComponent(v)}` : "/ai");
+              }}
+              title="Ask AI to build a shopping list"
+              className="absolute right-1 flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
+            >
+              <Sparkles className="h-3 w-3" /> Ask AI
+            </button>
           </div>
         </div>
       </div>
