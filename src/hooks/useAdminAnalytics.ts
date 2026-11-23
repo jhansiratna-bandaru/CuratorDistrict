@@ -49,3 +49,29 @@ export function useCommissionPercent() {
     },
   });
 }
+
+export interface ProductClickCount {
+  product_id: string; title: string; image_url: string | null; shop: string;
+  clicks_7d: number; clicks_30d: number; clicks_total: number; last_click: string | null;
+}
+
+/** Shopper "View Deal" clicks per product (admins, shop owners and bots left out). */
+export function useProductClickCounts(search: string) {
+  const q = search.trim();
+  return useQuery({
+    queryKey: ["admin-product-click-counts", q],
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const rpc = supabase.rpc as unknown as (fn: string, args: object) => PromiseLike<{ data: ProductClickCount[] | null; error: Error | null }>;
+      const { data, error } = await rpc("admin_product_click_counts", { _search: q || null, _limit: 500 });
+      if (error) throw error;
+      return (data || []).map((r) => ({
+        ...r,
+        clicks_7d: Number(r.clicks_7d) || 0,
+        clicks_30d: Number(r.clicks_30d) || 0,
+        clicks_total: Number(r.clicks_total) || 0,
+      })) as ProductClickCount[];
+    },
+    staleTime: 60_000,
+  });
+}

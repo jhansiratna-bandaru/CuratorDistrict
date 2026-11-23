@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { estimatedCommission, resolveRange, RangeId } from "@/lib/analyticsRange";
 import { useAdminAnalytics, useCommissionPercent } from "@/hooks/useAdminAnalytics";
+import ProductClicksPanel from "./analytics/ProductClicksPanel";
 import { BarList, Kpi, PageHeading, Panel, RangePicker, TrendChart, countryName, flag, money } from "./analytics/AnalyticsParts";
 
 export default function ClickAnalyticsTab() {
@@ -61,7 +62,7 @@ export default function ClickAnalyticsTab() {
 
   return (
     <div className="admin-stack">
-      <PageHeading title="Click analytics" description="Every time a shopper taps View Deal, it is counted here — by product, store, category and country."
+      <PageHeading title="Click analytics" description="Every time a shopper taps View Deal, it is counted here — by product, store, category and country. Admin and bot clicks are left out."
         actions={<>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting}><Download className="h-3.5 w-3.5" /> {exporting ? "Preparing…" : "Export CSV"}</Button>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /></Button>
@@ -106,6 +107,8 @@ export default function ClickAnalyticsTab() {
           </div>
         ) : <p className="admin-empty text-muted-foreground">No deal clicks in this period yet.</p>}
       </Panel>
+
+      <ProductClicksPanel />
 
       <Panel title="Commission estimate">
         <div className="admin-inline-form">
