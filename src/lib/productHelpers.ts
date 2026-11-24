@@ -1,3 +1,4 @@
+import { cleanProductTitle } from "@/lib/productTitle";
 // Helper to compute derived product data from DB rows
 import type { Tables } from "@/integrations/supabase/types";
 import { groupPrintifyProducts, printifyOptions } from '@/lib/printifyGroups';
@@ -98,7 +99,7 @@ export const processProduct = (p: ProductRow): ProcessedProduct => {
   const allImages = [primaryImage, ...extraImages.filter((u: string) => u && u !== primaryImage)];
 
   // Strip Amazon prefixes like "Amazon.in : ", "Amazon.com : ", etc.
-  const cleanTitle = p.title.replace(/^Amazon[\w.]*\s*[:：\-–]\s*/i, '').trim();
+  const cleanTitle = cleanProductTitle(p.title);
 
   return {
     id: p.id,

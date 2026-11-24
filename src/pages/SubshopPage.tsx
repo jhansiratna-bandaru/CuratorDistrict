@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useMemo, useState, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useSubadminBySlug, useSubadminProducts } from "@/hooks/useSubadmin";
@@ -23,7 +24,6 @@ import {
   Heart,
   Settings,
   Search,
-  Sparkles,
 } from "lucide-react";
 
 /**
@@ -156,7 +156,7 @@ export default function SubshopPage() {
 
   // Realtime social share
   const onShareShop = async () => {
-    const url = `${window.location.origin}/shop/${shop?.shop_slug}`;
+    const url = `${PUBLIC_SITE_URL}/shop/${shop?.shop_slug}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: shop?.display_name, url });
@@ -361,19 +361,8 @@ export default function SubshopPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={`Search in ${shop.display_name}…`}
-              className="w-80 pl-9 pr-24 py-2 text-sm rounded-full bg-secondary/60 border border-border focus:outline-none focus:ring-1 focus:ring-foreground/40"
+              className="w-72 pl-9 pr-3 py-2 text-sm rounded-full bg-secondary/60 border border-border focus:outline-none focus:ring-1 focus:ring-foreground/40"
             />
-            <button
-              type="button"
-              onClick={() => {
-                const v = searchTerm.trim();
-                navigate(v ? `/ai?q=${encodeURIComponent(v)}` : "/ai");
-              }}
-              title="Ask AI to build a shopping list"
-              className="absolute right-1 flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
-            >
-              <Sparkles className="h-3 w-3" /> Ask AI
-            </button>
           </div>
         </div>
       </div>
@@ -447,16 +436,6 @@ export default function SubshopPage() {
             </ul>
           </div>
 
-          {(bio || tagline) && (
-            <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-4">
-              <h3 className="left-nav-label text-muted-foreground mb-2">
-                About {shop.display_name}
-              </h3>
-              <p className="left-nav-item text-foreground/75 leading-relaxed line-clamp-6">
-                {bio || tagline}
-              </p>
-            </div>
-          )}
 
           <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-4">
             <h3 className="left-nav-label text-muted-foreground mb-2">

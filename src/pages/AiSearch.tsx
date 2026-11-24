@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Sparkles, ArrowRight, Loader2, Wand2 } from "lucide-react";
@@ -127,6 +128,7 @@ const AiSearch = () => {
 
   return (
     <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+      <Helmet><title>AI search · Curator District</title></Helmet>
       <SideMenu />
       <BrandHeader />
 

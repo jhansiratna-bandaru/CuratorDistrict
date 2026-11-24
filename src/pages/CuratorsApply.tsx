@@ -1,10 +1,12 @@
+import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Loader2, ArrowLeft, Sparkles, Check, User, AtSign, Phone, Globe,
-  Instagram, Youtube, Store, Users, Tag, Timer,
+  Instagram, Youtube, Store, Users, Tag, 
 } from "lucide-react";
 import { z } from "zod";
+import { APPLICATION_REPLY_TIME } from "@/lib/sellerInfo";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import BrandHeader from "@/components/BrandHeader";
@@ -35,6 +37,8 @@ const schema = z.object({
   audience_size: opt(60),
   message: opt(1500),
   seller_type: opt(60),
+  sell_what: opt(40),
+  sell_where: opt(80),
 });
 
 type FormState = z.input<typeof schema>;
@@ -42,10 +46,11 @@ type FormState = z.input<typeof schema>;
 const EMPTY: FormState = {
   full_name: "", email: "", phone: "", country: "", desired_shop_name: "",
   instagram: "", tiktok: "", youtube: "", pinterest: "", website: "",
-  niche: "", audience_size: "", message: "", seller_type: "",
+  niche: "", audience_size: "", message: "", seller_type: "", sell_what: "", sell_where: "",
 };
 
-const SEATS_LEFT = 48;
+const SELL_WHAT = ["My own products", "Other brands' products (affiliate)", "Both"];
+const SELL_WHERE = ["Etsy", "Shopify", "Amazon", "Instagram / TikTok", "Markets & fairs", "Not selling yet"];
 
 const SELLER_TYPES = ["Handmade seller", "Boutique owner", "Etsy / Shopify seller", "Influencer", "Niche creator", "Other"];
 
@@ -84,12 +89,12 @@ export default function CuratorsApply() {
       tiktok: nn(d.tiktok),
       youtube: nn(d.youtube),
       pinterest: nn(d.pinterest),
-      website: nn(d.website),
+      website: [nn(d.website), nn(d.sell_where) && `Sells on: ${d.sell_where}`].filter(Boolean).join(" · ") || null,
       social_handle: nn(d.instagram) ?? nn(d.tiktok) ?? nn(d.website),
       niche: nn(d.niche),
       audience_size: nn(d.audience_size),
       message: nn(d.message),
-      seller_type: nn(d.seller_type),
+      seller_type: [nn(d.sell_what), nn(d.seller_type)].filter(Boolean).join(" · ") || null,
       referral_code: refCode,
     }] as any);
     setBusy(false);
@@ -102,6 +107,7 @@ export default function CuratorsApply() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <Helmet><title>Apply to open a shop · Curator District</title></Helmet>
       <BrandHeader /><MobileBottomNav />
       <main className="flex-1">
         <RotatingBanner images={BANNERS} className="border-b border-border">
@@ -109,22 +115,6 @@ export default function CuratorsApply() {
             <Link to="/curators" className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground hover:text-foreground mb-8">
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </Link>
-
-            {/* Seats countdown */}
-            <div className="mb-8 rounded-2xl border border-primary/30 bg-background/70 backdrop-blur-md px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-              <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-primary font-semibold">
-                <Timer className="h-3.5 w-3.5" /> Limited intake
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-3xl md:text-4xl tabular-nums leading-none text-foreground">
-                  {SEATS_LEFT}
-                </span>
-                <span className="text-sm text-muted-foreground">seats available</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground sm:ml-auto sm:text-right">
-                Only {SEATS_LEFT} founding curator seats remain — applications are reviewed in the order they arrive.
-              </p>
-            </div>
 
             <div className="max-w-2xl">
               <p className="editorial-eyebrow text-muted-foreground mb-4 flex items-center gap-2">
@@ -158,7 +148,7 @@ export default function CuratorsApply() {
               </div>
               <h2 className="font-serif text-2xl md:text-3xl mt-6 text-foreground">Thank you.</h2>
               <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto">
-                Your application is in. We'll personally reach out within 1–2 days to help set up your free shop. In the meantime, keep browsing the finds.
+                Your application is in. We'll personally reach out within {APPLICATION_REPLY_TIME} to help set up your free shop. In the meantime, keep browsing the finds.
               </p>
               <Link to="/" className="inline-block mt-8 px-8 py-3 border border-foreground text-[11px] uppercase tracking-[0.24em] hover:bg-foreground hover:text-background transition">
                 Back to deals
@@ -174,8 +164,8 @@ export default function CuratorsApply() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Full name" required icon={User} value={form.full_name!} onChange={set("full_name")} placeholder="Ada Lovelace" />
                   <Field label="Email address" required type="email" icon={AtSign} value={form.email!} onChange={set("email")} placeholder="ada@example.com" />
-                  <Field label="Mobile number" required type="tel" icon={Phone} value={form.phone!} onChange={set("phone")} placeholder="+91 98765 43210" />
-                  <Field label="Country / city" icon={Globe} value={form.country!} onChange={set("country")} placeholder="Hyderabad, India" />
+                  <Field label="Mobile number" required type="tel" icon={Phone} value={form.phone!} onChange={set("phone")} placeholder="(555) 123-4567" />
+                  <Field label="Country / city" icon={Globe} value={form.country!} onChange={set("country")} placeholder="Austin, TX" />
                 </div>
               </Card>
 
@@ -189,6 +179,28 @@ export default function CuratorsApply() {
                   <Field label="Niche / focus" icon={Tag} value={form.niche!} onChange={set("niche")} placeholder="Beauty, Tech, Home…" />
                 </div>
                 <div className="mt-5">
+                  <Label icon={Store}>What will you sell?</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {SELL_WHAT.map((a) => (
+                      <button key={a} type="button" onClick={() => set("sell_what")(form.sell_what === a ? "" : a)}
+                        className={`px-4 py-2 rounded-full text-[11px] uppercase tracking-[0.16em] border transition ${form.sell_what === a ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:border-foreground hover:text-foreground"}`}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-5">
+                  <Label icon={Store}>Where do you sell now?</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {SELL_WHERE.map((a) => (
+                      <button key={a} type="button" onClick={() => set("sell_where")(form.sell_where === a ? "" : a)}
+                        className={`px-4 py-2 rounded-full text-[11px] uppercase tracking-[0.16em] border transition ${form.sell_where === a ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:border-foreground hover:text-foreground"}`}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-5">
                   <Label icon={Store}>I am a…</Label>
                   <div className="flex flex-wrap gap-2">
                     {SELLER_TYPES.map((a) => (
@@ -199,6 +211,7 @@ export default function CuratorsApply() {
                     ))}
                   </div>
                 </div>
+                {form.sell_what !== "My own products" && (
                 <div className="mt-5">
                   <Label icon={Users}>Total audience size</Label>
                   <div className="flex flex-wrap gap-2">
@@ -218,6 +231,7 @@ export default function CuratorsApply() {
                     ))}
                   </div>
                 </div>
+                )}
               </Card>
 
               <Card
@@ -262,7 +276,7 @@ export default function CuratorsApply() {
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />} Submit application
                 </button>
                 <p className="text-[11px] text-muted-foreground">
-                  We review every application personally. Expect a reply within 3–5 days.
+                  We review every application personally. Expect a reply within {APPLICATION_REPLY_TIME}.
                 </p>
               </div>
             </form>

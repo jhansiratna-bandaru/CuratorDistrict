@@ -1,3 +1,4 @@
+import { INSTAGRAM_REDIRECT_URI } from "@/lib/instagramRedirect";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Instagram, Loader2, Bot, Download, Unplug } from "lucide-react";
@@ -30,20 +31,20 @@ export const startInstagramSignIn = async () => {
   const state = crypto.randomUUID();
   sessionStorage.setItem("ig_oauth_state", state);
   sessionStorage.setItem("ig_oauth_return", window.location.pathname + window.location.search);
-  const d = await call({ action: "oauth_url", state, redirect_uri: `${window.location.origin}/instagram/callback` });
+  const d = await call({ action: "oauth_url", state, redirect_uri: INSTAGRAM_REDIRECT_URI });
   window.location.href = d.url;
 };
 
-const MetaAppSetup = () => {
+const MetaAppSetup = ({ onSaved }: { onSaved?: (ready: boolean) => void }) => {
   const [cfg, setCfg] = useState<{ app_id: string; has_secret: boolean } | null>(null);
   const [appId, setAppId] = useState("");
   const [secret, setSecret] = useState("");
   const [saving, setSaving] = useState(false);
-  const redirect = `${window.location.origin}/instagram/callback`;
+  const redirect = INSTAGRAM_REDIRECT_URI;
   useEffect(() => { call({ action: "get_config" }).then((c) => { setCfg(c); setAppId(c.app_id || ""); }).catch(() => setCfg({ app_id: "", has_secret: false })); }, []);
   const save = async () => {
     setSaving(true);
-    try { await call({ action: "save_config", app_id: appId, app_secret: secret }); setSecret(""); setCfg({ app_id: appId, has_secret: cfg?.has_secret || !!secret }); toast.success("Meta app saved"); }
+    try { await call({ action: "save_config", app_id: appId, app_secret: secret }); setSecret(""); const hasSecret = cfg?.has_secret || !!secret; setCfg({ app_id: appId, has_secret: hasSecret }); onSaved?.(!!appId && hasSecret); toast.success("Meta app saved"); }
     catch (e: any) { toast.error(e.message); }
     setSaving(false);
   };
@@ -145,7 +146,7 @@ const MetaIntegrationTab = ({ shopMode = false }: { shopMode?: boolean }) => {
         <h2 className="text-lg font-semibold text-foreground">{shopMode ? "Instagram" : "Meta & AI agents"}</h2>
         <p className="text-sm text-muted-foreground">{shopMode ? "Connect your Instagram and import your own posts as products." : "Bring Instagram posts into Curator District, and let AI assistants add products for you."}</p>
       </div>
-      {!shopMode && <MetaAppSetup />}
+      {!shopMode && <MetaAppSetup onSaved={(ready) => setStatus((st: any) => (st ? { ...st, signin_ready: ready } : st))} />}
 
       {/* Instagram */}
       <section className="bg-card rounded-2xl border border-border p-4 space-y-4">
@@ -159,7 +160,14 @@ const MetaIntegrationTab = ({ shopMode = false }: { shopMode?: boolean }) => {
           </div>
         ) : (
           <div className="space-y-2">
-            <button onClick={() => startInstagramSignIn().catch((e) => toast.error(e.message))} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2 text-sm"><Instagram className="h-4 w-4" />Connect Instagram</button>
+            <button disabled={status.signin_ready === false} onClick={() => startInstagramSignIn().catch((e) => toast.error(e.message))} className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2 text-sm disabled:opacity-50"><Instagram className="h-4 w-4" />Connect Instagram</button>
+            {status.signin_ready === false && (
+              <p className="text-xs text-destructive">
+                {shopMode
+                  ? "Instagram sign-in isn't available yet. The Curator District team is setting it up."
+                  : "Save the Instagram app ID and app secret in Meta app setup above to turn this on."}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">Needs an Instagram Business or Creator account.</p>
             {!shopMode && <><p className="text-xs text-muted-foreground pt-2">Or paste a token manually:</p><ol className="text-xs text-muted-foreground list-decimal pl-4 space-y-1">
               <li>Make your Instagram a Business or Creator account.</li>

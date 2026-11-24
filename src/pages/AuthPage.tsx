@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -58,6 +59,7 @@ const AuthPage = ({ mode }: { mode: "login" | "signup" }) => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Helmet><title>Sign in · Curator District</title></Helmet>
       <Navbar />
       <div className="container mx-auto px-4 py-10 md:py-16 flex items-center justify-center">
         <div className="w-full max-w-md bg-card rounded-3xl border border-border shadow-card p-6 md:p-8">

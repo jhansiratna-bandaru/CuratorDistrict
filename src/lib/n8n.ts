@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { supabase } from "@/integrations/supabase/client";
 
 export type N8nEvent = "manual" | "on_product_add" | "on_publish";
@@ -58,7 +59,7 @@ async function buildPayload(productId?: string) {
     price: listing?.price ?? null,
     original_price: listing?.original_price ?? null,
     affiliate_url: listing?.affiliate_url ?? null,
-    product_url: `${window.location.origin}/product/${(data as any).slug || data.id}`,
+    product_url: `${PUBLIC_SITE_URL}/product/${(data as any).slug || data.id}`,
   };
 }
 

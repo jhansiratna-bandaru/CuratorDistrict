@@ -6,7 +6,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 export async function callStudio(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("studio-webhook", { body });
-  if (error) return { success: false, message: error.message } as any;
+  if (error) {
+    // Show the function's own message (e.g. "Product not found") instead of a generic status error.
+    let message = error.message;
+    try {
+      const payload = await (error as any).context?.json?.();
+      if (payload?.message) message = payload.message;
+    } catch { /* keep generic message */ }
+    return { success: false, message } as any;
+  }
   return data as { success: boolean; message?: string; studio_status?: number | null; not_configured?: boolean; studio_configured?: boolean; make_configured?: boolean };
 }
 

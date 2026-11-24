@@ -57,7 +57,14 @@ Deno.serve(async (req) => {
       return json({ saved: true });
     }
     if (action === "oauth_url") {
-      if (!appId) return json({ error: "Instagram sign-in isn't set up yet. Ask the Curator District team." }, 400);
+      if (!appId || !(await getSetting("meta_app_secret"))) {
+        return json({
+          error: isAdmin
+            ? "Instagram sign-in isn't set up yet. Add the Instagram app ID and app secret in Admin → Meta app setup, then try again."
+            : "Instagram sign-in isn't set up yet. Ask the Curator District team.",
+          not_configured: true,
+        }, 400);
+      }
       const redirect = String(body.redirect_uri || "");
       if (!/^https?:\/\/[^/]+\/instagram\/callback$/.test(redirect)) return json({ error: "Invalid redirect" }, 400);
       const url = new URL("https://www.instagram.com/oauth/authorize");
@@ -70,7 +77,7 @@ Deno.serve(async (req) => {
     }
     if (action === "oauth_exchange") {
       const secret = await getSetting("meta_app_secret");
-      if (!appId || !secret) return json({ error: "Instagram sign-in isn't set up yet" }, 400);
+      if (!appId || !secret) return json({ error: "Instagram sign-in isn't set up yet. Please try again later.", not_configured: true }, 400);
       const form = new URLSearchParams({
         client_id: appId, client_secret: secret, grant_type: "authorization_code",
         redirect_uri: String(body.redirect_uri || ""), code: String(body.code || "").replace(/#_$/, ""),
@@ -107,12 +114,13 @@ Deno.serve(async (req) => {
 
     const token = await loadToken();
     if (action === "status") {
-      if (!token) return json({ connected: false });
+      const signin_ready = !!appId && !!(await getSetting("meta_app_secret"));
+      if (!token) return json({ connected: false, signin_ready });
       try {
         const me = await graph("/me?fields=username,account_type,media_count", token);
-        return json({ connected: true, ...me });
+        return json({ connected: true, signin_ready, ...me });
       } catch (e) {
-        return json({ connected: false, error: (e as Error).message });
+        return json({ connected: false, signin_ready, error: (e as Error).message });
       }
     }
     if (!token) return json({ error: "Connect your Instagram account first" }, 400);

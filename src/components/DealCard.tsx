@@ -370,11 +370,11 @@ const DealCard = forwardRef<HTMLDivElement, DealCardProps>(({
             }}
             className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground hover:text-foreground transition-colors"
           >
-            curated by <span>{curator.name}</span>
+            {isOwnStore ? "sold by" : "curated by"} <span>{curator.name}</span>
           </Button>
         ) : (
           <p className="deal-card-editorial-copy mt-1.5 text-[8px] md:text-[9px] text-muted-foreground">
-            curated by {curator.name}
+            {isOwnStore ? "sold by" : "curated by"} {curator.name}
           </p>
         ))}
 

@@ -1,11 +1,11 @@
-import "@/styles/reference-ui.css";
+import { Helmet } from "react-helmet-async";
 import { useSearchParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { SlidersHorizontal, X, ArrowUpDown, Sparkles } from "lucide-react";
 import BrandHeader from "@/components/BrandHeader";
+import AiDiscoveryStrip from "@/components/AiDiscoveryStrip";
 import SideMenu from "@/components/SideMenu";
 import Footer from "@/components/Footer";
-import AiDiscoveryStrip from "@/components/AiDiscoveryStrip";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import CollectionProductGrid from "@/components/CollectionProductGrid";
 import { useSearchProducts, useActiveBanners, useAiCatalogSearch, useProducts } from "@/hooks/useData";
@@ -162,10 +162,11 @@ const SearchResults = () => {
   );
 
   return (
-    <div className="home-header-style min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+    <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+      <Helmet><title>All Products · Curator District</title></Helmet>
       <SideMenu />
       <BrandHeader />
-      {!query && !category && !resultLabel && <AiDiscoveryStrip />}
+      <AiDiscoveryStrip />
       <main className="flex-1 container mx-auto px-4 md:px-6 py-6 md:py-8">
         {/* Header */}
         <div className="flex items-end justify-between mb-6 gap-3 flex-wrap">

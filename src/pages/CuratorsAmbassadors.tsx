@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Gift, Copy, Check, Loader2, ArrowLeft, Users, Trophy, Star } from "lucide-react";
@@ -29,7 +30,7 @@ export default function CuratorsAmbassadors() {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const link = code ? `${window.location.origin}/curators/apply?ref=${code}` : "";
+  const link = code ? `${PUBLIC_SITE_URL}/curators/apply?ref=${code}` : "";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

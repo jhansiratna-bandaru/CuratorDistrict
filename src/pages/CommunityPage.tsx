@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,6 +90,7 @@ export default function CommunityPage() {
 
   return (
     <div className="min-h-screen bg-background pb-24 md:pb-0">
+      <Helmet><title>Community · Curator District</title></Helmet>
       <BrandHeader />
       <main className="max-w-7xl mx-auto px-4 md:px-8 pt-8">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">

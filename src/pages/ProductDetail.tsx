@@ -249,6 +249,9 @@ const ProductDetail = () => {
             {product.bestPlatform !== "N/A" && (
               <div className="flex items-center gap-1.5 text-xs text-deal-green font-medium">
                 <CheckCircle className="h-3.5 w-3.5" /> Best price on {product.bestPlatform}
+                {product.storeType !== "own" && product.priceFetchedAt && (
+                  <span className="text-muted-foreground font-normal">· as of {new Date(product.priceFetchedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                )}
               </div>
             )}
             {product.storeType === "own" && product.allowCustomDesign && (

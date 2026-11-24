@@ -77,13 +77,18 @@ Deno.serve(async (req) => {
     const brief = String(body.brief || "").slice(0, 2000);
     const aspect = /^\d{1,2}:\d{1,2}$/.test(String(body.aspect_ratio || "")) ? String(body.aspect_ratio) : "9:16";
 
-    const { data: p } = await admin.from("products")
-      .select("id, title, description, short_description, image_url, image_urls, slug")
+    const { data: p, error: productError } = await admin.from("products")
+      .select("id, title, full_description, short_description, image_url, image_urls, slug")
       .eq("id", productId).maybeSingle();
+    if (productError) {
+      console.error("[studio-webhook] product lookup failed:", productError);
+      return json({ success: false, message: "Could not load this product" }, 500);
+    }
     if (!p) return json({ success: false, message: "Product not found" }, 404);
 
     const { data: vid } = await admin.from("product_ad_videos")
-      .select("video_url, original_video_url, scene_plan").eq("product_id", productId).maybeSingle();
+      .select("video_url, original_video_url, scene_plan").eq("product_id", productId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
     const clips = new Set<string>();
     [vid?.video_url, vid?.original_video_url].forEach((u) => isUrl(u) && clips.add(u));
     const scenes = (vid?.scene_plan as any)?.scenes;
@@ -96,7 +101,7 @@ Deno.serve(async (req) => {
       product: {
         id: p.id,
         title: p.title,
-        description: p.description || p.short_description || "",
+        description: p.full_description || p.short_description || "",
         page_url: `${SITE}/product/${p.id}`,
         main_image: isUrl(p.image_url) ? p.image_url : images[0] || null,
         image_urls: Array.from(new Set(images)),

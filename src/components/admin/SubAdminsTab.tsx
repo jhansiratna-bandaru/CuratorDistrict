@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -170,7 +171,7 @@ export default function SubAdminsTab() {
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Shop Slug *</label>
               <input value={form.shop_slug} onChange={(e) => setForm({ ...form, shop_slug: e.target.value })} placeholder="e.g. acme" className="w-full px-3.5 py-2.5 rounded-xl bg-secondary border border-border text-sm text-foreground" />
-              <p className="text-[10px] text-muted-foreground mt-1">Public address: {window.location.host}/shop/{form.shop_slug || "..."}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Public address: {PUBLIC_SITE_URL.replace("https://", "")}/shop/{form.shop_slug || "..."}</p>
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Store Type *</label>

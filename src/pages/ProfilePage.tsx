@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useEffect, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -89,6 +90,7 @@ const ProfilePage = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Helmet><title>Your profile · Curator District</title></Helmet>
       <><SideMenu /><BrandHeader /><MobileBottomNav /></>
       <div className="container mx-auto px-4 py-6 md:py-10 max-w-3xl">
         <div className="bg-card rounded-3xl border border-border shadow-card p-5 md:p-8">

@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -158,6 +159,7 @@ export default function LivePage() {
 
   return (
     <div className="min-h-screen bg-background pb-24 md:pb-0">
+      <Helmet><title>Live shopping · Curator District</title></Helmet>
       <BrandHeader />
       <main className="max-w-7xl mx-auto px-4 md:px-8 pt-8">
         <div className="mb-8">

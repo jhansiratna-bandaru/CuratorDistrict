@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Save, MessageCircle, Sparkles, Upload, Send, Image as ImageIcon } from "lucide-react";
@@ -93,7 +94,7 @@ const WhatsAppTab = () => {
         .maybeSingle();
       const url = await renderWhatsAppTemplateImage(cfg, {
         title: (prod as any)?.title || "Ceramic Pour-Over Coffee Set",
-        link: (prod as any)?.id ? `${window.location.origin}/product/${(prod as any).id}` : `${window.location.origin}/product/sample`,
+        link: (prod as any)?.id ? `${PUBLIC_SITE_URL}/product/${(prod as any).id}` : `${PUBLIC_SITE_URL}/product/sample`,
         imageUrl: (prod as any)?.image_url,
       });
       if (!url) throw new Error("Could not render preview");

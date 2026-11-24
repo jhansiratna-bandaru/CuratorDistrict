@@ -1,8 +1,10 @@
+import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import {
   Store, Users, Megaphone, Percent, CalendarHeart, Crown, ArrowRight, Check, Sparkles,
   Scissors, ShoppingBag, Instagram, Package, Gift, BookOpen,
 } from "lucide-react";
+import { SELLER_FEES, PRO_PRICE_LABEL } from "@/lib/sellerInfo";
 import BrandHeader from "@/components/BrandHeader";
 import Footer from "@/components/Footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -15,11 +17,11 @@ const BANNERS = [banner1, banner2, banner3];
 
 const BENEFITS = [
   { icon: Store, title: "Free shop setup", body: "Your own storefront at curatordistrict.com/shop/yourname — live in minutes, no code, no hosting bills." },
-  { icon: Percent, title: "Lower commissions", body: "Keep more of every sale. No paid plan needed to start selling or curating." },
+  { icon: Percent, title: "Clear, simple pricing", body: "No paid plan needed to start selling or curating. See What it costs below." },
   { icon: Users, title: "Social curator network", body: "Join groups, chat and collaborate with sellers and creators who share your niche." },
   { icon: CalendarHeart, title: "Networking events", body: "Live shopping shows, collab drops and curator meet-ups to grow your audience together." },
   { icon: Crown, title: "Lifelong influencer perks", body: "Founding curators keep their perks for life — priority placement, badges and early features." },
-  { icon: Megaphone, title: "Built-in promotion", body: "AI posters, carousels and reels for every product, plus discovery inside Curator District." },
+  { icon: Megaphone, title: "Built-in promotion", body: "AI posters and carousels for every product (reels come with Pro), plus discovery inside Curator District." },
 ];
 
 const WHO = [
@@ -47,6 +49,7 @@ const FAQ = [
 export default function CuratorsLanding() {
   return (
     <div className="min-h-screen flex flex-col bg-background pb-16 md:pb-0">
+      <Helmet><title>Open your shop · Curator District</title></Helmet>
       <BrandHeader />
       <main className="flex-1">
         <RotatingBanner images={BANNERS} className="border-b border-border">
@@ -134,6 +137,20 @@ export default function CuratorsLanding() {
               <p className="mt-2 text-sm text-muted-foreground">"How to Start Selling Online" and "30 Products You Can Curate Today" — free, instant access.</p>
               <span className="mt-6 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-foreground">Get the guides <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition" /></span>
             </Link>
+          </div>
+        </section>
+
+        <section className="pb-16 md:pb-24">
+          <div className="container mx-auto px-5 md:px-10 max-w-3xl">
+            <div className="rounded-2xl border border-border bg-card p-6 md:p-8">
+              <h2 className="font-display text-3xl md:text-4xl text-foreground">What it costs</h2>
+              <ul className="mt-5 space-y-2 text-sm text-foreground">
+                <li className="flex justify-between gap-4"><span>Opening your shop</span><span className="font-semibold">Free</span></li>
+                {SELLER_FEES.commission && <li className="flex justify-between gap-4"><span>Commission per sale</span><span className="font-semibold">{SELLER_FEES.commission}</span></li>}
+                {SELLER_FEES.cardProcessing && <li className="flex justify-between gap-4"><span>Card processing</span><span className="font-semibold">{SELLER_FEES.cardProcessing}</span></li>}
+                <li className="flex justify-between gap-4"><span>Pro (unlimited links, reels)</span><span className="font-semibold">{PRO_PRICE_LABEL}</span></li>
+              </ul>
+            </div>
           </div>
         </section>
 

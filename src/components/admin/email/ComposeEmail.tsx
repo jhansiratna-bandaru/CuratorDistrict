@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save, Search, Send, TestTube2 } from "lucide-react";
@@ -51,7 +52,7 @@ export default function ComposeEmail({ onOpenSetup, initial, template }: { onOpe
   const to = audience === "custom" ? { email: customEmail.trim(), name: customName.trim() || null } : recipient;
   const vars = buildVars(to?.name, to?.email || "", {
     shop_name: (to as Recipient | null)?.shop_name || "",
-    shop_url: (to as Recipient | null)?.shop_slug ? `${window.location.origin}/shop/${(to as Recipient).shop_slug}` : "",
+    shop_url: (to as Recipient | null)?.shop_slug ? `${PUBLIC_SITE_URL}/shop/${(to as Recipient).shop_slug}` : "",
   });
   const set = (k: keyof Draft) => (e: any) => setDraft((d) => ({ ...d, [k]: e.target.value }));
 

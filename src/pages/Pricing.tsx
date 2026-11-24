@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { Check, X, Star, Link2, Zap, Tags, BarChart3, Puzzle, Sparkles, Video, Image as ImageIcon, Share2, Store, ShieldCheck } from "lucide-react";
 import BrandHeader from "@/components/BrandHeader";
@@ -36,6 +37,7 @@ const Cell = ({ ok }: { ok: boolean }) =>
 const Pricing = () => {
   return (
     <div className="min-h-screen flex flex-col pb-16 md:pb-0 bg-background">
+      <Helmet><title>Pricing · Curator District</title></Helmet>
       <SideMenu />
       <BrandHeader />
 

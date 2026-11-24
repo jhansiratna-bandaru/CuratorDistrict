@@ -9,6 +9,7 @@ import { Loader2, Plus, Trash2, Upload, Search } from "lucide-react";
 import PrintifySection from "@/components/admin/PrintifySection";
 import PrintfulSection from "@/components/admin/PrintfulSection";
 import LuluSection from "@/components/admin/LuluSection";
+import FineArtPrintSection from "@/components/admin/FineArtPrintSection";
 
 type Provider = "printify" | "printful";
 type Opt = { id: number; title: string; image?: string | null; brand?: string; price?: string };
@@ -251,6 +252,8 @@ export default function PrintOnDemandTab() {
       <PrintifySection />
       <PrintfulSection />
       <LuluSection />
+      <FineArtPrintSection provider="prodigi" />
+      <FineArtPrintSection provider="pictorem" />
       <BlankShortlist />
       <DesignLibrary />
     </div>
