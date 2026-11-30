@@ -43,6 +43,7 @@ import N8nTab from "@/components/admin/N8nTab";
 import ApiWebhooksTab from "@/components/admin/ApiWebhooksTab";
 import MetaIntegrationTab from "@/components/admin/MetaIntegrationTab";
 import ReelWebhooksTab from "@/components/admin/ReelWebhooksTab";
+import VideoAdsAdminTab from "@/components/admin/VideoAdsAdminTab";
 import PrintOnDemandTab from "@/components/admin/PrintOnDemandTab";
 import SendToStudioButton from "@/components/admin/SendToStudioButton";
 import WhatsAppTab from "@/components/admin/WhatsAppTab";
@@ -83,8 +84,8 @@ const InputField = ({ label, ...props }: any) => (
 );
 
 
-type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "meta" | "reel-webhooks" | "whatsapp" | "linktree" | "banners" | "seasons-moods" | "live" | "integrations" | "print-on-demand" | "subadmins" | "sub-access" | "managed-shops" | "subshop-analytics" | "curators" | "expired" | "card-design" | "enhance-prompts" | "merchandising" | "growth" | "emails" | "email-setup" | "settings";
-const ADMIN_TAB_IDS = new Set<string>(["dashboard", "analytics", "page-analytics", "products", "orders", "own-products", "delivery", "categories", "brands", "links", "ai-assistant", "amazon-account", "amazon-global", "zernio", "instagram", "post-settings", "n8n", "api", "meta", "reel-webhooks", "whatsapp", "linktree", "banners", "seasons-moods", "live", "integrations", "print-on-demand", "subadmins", "sub-access", "managed-shops", "subshop-analytics", "curators", "expired", "card-design", "enhance-prompts", "merchandising", "growth", "emails", "email-setup", "settings"]);
+type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "meta" | "reel-webhooks" | "video-ads" | "whatsapp" | "linktree" | "banners" | "seasons-moods" | "live" | "integrations" | "print-on-demand" | "subadmins" | "sub-access" | "managed-shops" | "subshop-analytics" | "curators" | "expired" | "card-design" | "enhance-prompts" | "merchandising" | "growth" | "emails" | "email-setup" | "settings";
+const ADMIN_TAB_IDS = new Set<string>(["dashboard", "analytics", "page-analytics", "products", "orders", "own-products", "delivery", "categories", "brands", "links", "ai-assistant", "amazon-account", "amazon-global", "zernio", "instagram", "post-settings", "n8n", "api", "meta", "reel-webhooks", "video-ads", "whatsapp", "linktree", "banners", "seasons-moods", "live", "integrations", "print-on-demand", "subadmins", "sub-access", "managed-shops", "subshop-analytics", "curators", "expired", "card-design", "enhance-prompts", "merchandising", "growth", "emails", "email-setup", "settings"]);
 // Pages whose own component has no page title; the admin shell shows it for them.
 const TITLED_BY_SHELL: string[] = ["orders", "delivery", "live", "brands"];
 // Related pages shown as one menu entry with sections. Each section keeps its own ?tab= id so old links still work.
@@ -1015,6 +1016,7 @@ const AdminPanel = () => {
       { id: "n8n", label: "n8n automation", icon: Workflow, hint: "Run n8n workflows on new products" },
       { id: "api", label: "API & webhooks", icon: Plug, hint: "API keys and endpoints" },
       { id: "reel-webhooks", label: "Reel studio", icon: Film, hint: "Send products to the reel studio" },
+      { id: "video-ads", label: "Seller video ads", icon: Film, hint: "Approve voice credits, check and pull seller videos" },
       { id: "meta", label: "Meta & AI agents", icon: Plug, hint: "Instagram import and AI agent access" },
       { id: "integrations", label: "AI & video providers", icon: Sparkles, hint: "Video engines, music and AI keys" },
     ] },
@@ -1580,6 +1582,7 @@ const AdminPanel = () => {
           {activeTab === "api" && <ApiWebhooksTab />}
           {activeTab === "meta" && <MetaIntegrationTab />}
           {activeTab === "reel-webhooks" && <ReelWebhooksTab />}
+          {activeTab === "video-ads" && <VideoAdsAdminTab />}
           {activeTab === "whatsapp" && <WhatsAppTab />}
 
           {activeTab === "integrations" && <IntegrationsTab />}
