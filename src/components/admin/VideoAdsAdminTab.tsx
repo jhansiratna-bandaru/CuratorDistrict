@@ -8,6 +8,7 @@ export default function VideoAdsAdminTab() {
   const { toast } = useToast();
   const [runs, setRuns] = useState<any[]>([]);
   const [shops, setShops] = useState<Record<string, string>>({});
+  const [sellers, setSellers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -16,6 +17,7 @@ export default function VideoAdsAdminTab() {
       const res = await callVideoAds({ action: "admin_list" });
       setRuns(res.runs || []);
       setShops(Object.fromEntries((res.shops || []).map((s: any) => [s.user_id, s.display_name])));
+      setSellers(res.sellers || []);
     } catch (e: any) {
       toast({ title: e.message, variant: "destructive" });
     }
@@ -32,7 +34,7 @@ export default function VideoAdsAdminTab() {
 
   const all = runs.flatMap((r) => r.video_ad_items || []);
   const count = (s: string[]) => all.filter((i: any) => s.includes(i.status)).length;
-  const sellers = new Set(runs.map((r) => r.seller_id)).size;
+  const sellerCount = new Set(runs.map((r) => r.seller_id)).size;
   const credits = runs.reduce((n, r) => n + (r.voice_credits_used || 0), 0);
 
   if (loading) return <div className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
@@ -41,17 +43,82 @@ export default function VideoAdsAdminTab() {
     <div className="space-y-5 max-w-5xl">
       <div>
         <h2 className="text-xl font-bold text-foreground">Seller video ads</h2>
-        <p className="text-sm text-muted-foreground">Voice is only made after you approve its ElevenLabs credits. Sellers only see a video after you pass its quality check.</p>
+        <p className="text-sm text-muted-foreground">
+          A seller's first run waits for you: approve the ElevenLabs credits and check every video. Once you pass it, the seller is trusted:
+          later runs start by themselves while they stay under their monthly credit cap, and videos that pass the automatic checks go straight to them.
+          Over the cap, or flagged by the checks, it comes back to you.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {[["Sellers", sellers], ["Videos made", count(["qa", "ready", "approved", "posted"])], ["Approved", count(["approved", "posted"])], ["Posted", count(["posted"])], ["Voice credits used", credits]].map(([l, v]) => (
+        {[["Sellers", sellerCount], ["Videos made", count(["qa", "ready", "approved", "posted"])], ["Approved", count(["approved", "posted"])], ["Posted", count(["posted"])], ["Voice credits used", credits]].map(([l, v]) => (
           <div key={l as string} className="bg-card border border-border rounded-2xl p-4">
             <div className="text-xs text-muted-foreground">{l}</div>
             <div className="text-2xl font-bold text-foreground">{(v as number).toLocaleString()}</div>
           </div>
         ))}
       </div>
+
+      {sellers.length > 0 && (
+        <section className="bg-card border border-border rounded-2xl p-5 space-y-3">
+          <h3 className="font-semibold text-foreground">Sellers</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground text-left">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">Seller</th><th className="py-2 pr-4 font-medium">Trusted</th>
+                  <th className="py-2 pr-4 font-medium">This week</th><th className="py-2 pr-4 font-medium">Video credits / week</th>
+                  <th className="py-2 pr-4 font-medium">Runs / week</th><th className="py-2 pr-4 font-medium">Free until</th>
+                  <th className="py-2 pr-4 font-medium">ElevenLabs this month</th><th className="py-2 pr-4 font-medium">ElevenLabs cap / month</th>
+                  <th className="py-2 pr-4 font-medium"><span className="sr-only">Grant</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sellers.map((s) => (
+                  <tr key={s.seller_id} className="border-t border-border">
+                    <td className="py-2 pr-4 text-foreground">{shops[s.seller_id] || "Seller"}</td>
+                    <td className="py-2 pr-4">
+                      <label className="inline-flex items-center gap-2">
+                        <input type="checkbox" checked={s.trusted} disabled={busy}
+                          onChange={(e) => act({ action: "admin_set_seller", seller_id: s.seller_id, trusted: e.target.checked }, e.target.checked ? "Seller trusted" : "Seller needs your check again")} />
+                        <span className="text-xs text-muted-foreground">{s.trusted ? "Auto" : "You check"}</span>
+                      </label>
+                    </td>
+                    <td className="py-2 pr-4 text-foreground whitespace-nowrap">{s.week.credits_used}/{s.week.credits_allowance} credits · {s.week.runs_used}/{s.week.max_runs} runs</td>
+                    <td className="py-2 pr-4">
+                      <input type="number" min={0} defaultValue={s.weekly_video_credits} disabled={busy} aria-label="Video credits per week"
+                        onBlur={(e) => Number(e.target.value) !== s.weekly_video_credits && act({ action: "admin_set_seller", seller_id: s.seller_id, weekly_video_credits: Number(e.target.value) }, "Weekly credits saved")}
+                        className="w-20 px-2 py-1 rounded-lg bg-secondary border border-border text-sm" />
+                    </td>
+                    <td className="py-2 pr-4">
+                      <input type="number" min={0} defaultValue={s.max_runs_per_week} disabled={busy} aria-label="Runs per week"
+                        onBlur={(e) => Number(e.target.value) !== s.max_runs_per_week && act({ action: "admin_set_seller", seller_id: s.seller_id, max_runs_per_week: Number(e.target.value) }, "Runs per week saved")}
+                        className="w-16 px-2 py-1 rounded-lg bg-secondary border border-border text-sm" />
+                    </td>
+                    <td className="py-2 pr-4">
+                      <input type="date" defaultValue={String(s.week.free_until).slice(0, 10)} disabled={busy} aria-label="Free until"
+                        onBlur={(e) => e.target.value !== String(s.week.free_until).slice(0, 10) && act({ action: "admin_set_seller", seller_id: s.seller_id, free_until: e.target.value || null }, "Free period saved")}
+                        className="px-2 py-1 rounded-lg bg-secondary border border-border text-sm" />
+                    </td>
+                    <td className={`py-2 pr-4 ${s.used_this_month > s.monthly_credit_cap ? "text-destructive" : "text-foreground"}`}>{s.used_this_month.toLocaleString()}</td>
+                    <td className="py-2 pr-4">
+                      <input type="number" min={0} step={500} defaultValue={s.monthly_credit_cap} disabled={busy} aria-label="Monthly credit cap"
+                        onBlur={(e) => Number(e.target.value) !== s.monthly_credit_cap && act({ action: "admin_set_seller", seller_id: s.seller_id, monthly_credit_cap: Number(e.target.value) }, "Cap saved")}
+                        className="w-28 px-2 py-1 rounded-lg bg-secondary border border-border text-sm" />
+                    </td>
+                    <td className="py-2 pr-4">
+                      <button disabled={busy} onClick={() => {
+                        const n = Number(window.prompt("Extra video credits for this week?") || 0);
+                        if (n > 0) act({ action: "admin_grant_credits", seller_id: s.seller_id, credits: n, note: "Admin top-up" }, `Added ${n} credits`);
+                      }} className="border border-border px-3 py-1 rounded-full text-xs whitespace-nowrap disabled:opacity-50">+ Credits</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {!runs.length && <div className="bg-card border border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">No video ad runs yet.</div>}
 
@@ -68,7 +135,7 @@ export default function VideoAdsAdminTab() {
               {r.status === "awaiting_approval" && (
                 <button disabled={busy} onClick={() => act({ action: "admin_approve_credits", run_id: r.id }, "Approved. The worker will start.")}
                   className="bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
-                  <Check className="h-4 w-4" /> Approve ~{(r.voice_credit_estimate || 0).toLocaleString()} ElevenLabs credits
+                  <Check className="h-4 w-4" /> Approve ~{(r.voice_credit_estimate || 0).toLocaleString()} ElevenLabs credits{sellers.find((s) => s.seller_id === r.seller_id)?.trusted ? " (over cap)" : " (first run)"}
                 </button>
               )}
               {!["cancelled", "done"].includes(r.status) && (

@@ -105,9 +105,14 @@ Deno.serve(async (req) => {
       const pub = (p: string) => db().storage.from(PUBLIC_BUCKET).getPublicUrl(p).data.publicUrl;
       const duration = Number(body.duration_seconds);
       const credits = Math.max(0, Math.round(Number(body.voice_credits_used) || 0));
-      // Status "qa": waits for the admin's human check before the seller sees it.
+      // Trusted sellers get videos that pass the automatic checks right away; everything else
+      // waits in "qa" for the admin's human check.
+      const { data: runRow } = await db().from("video_ad_runs").select("seller_id").eq("id", item.run_id).single();
+      const { data: sellerRow } = await db().from("video_ad_sellers").select("trusted").eq("seller_id", runRow?.seller_id).maybeSingle();
+      const autoPass = body.auto_qa?.pass === true;
+      const nextStatus = sellerRow?.trusted && autoPass ? "ready" : "qa";
       await db().from("video_ad_items").update({
-        status: "qa", video_url: pub(videoPath), cover_url: pub(coverPath),
+        status: nextStatus, video_url: pub(videoPath), cover_url: pub(coverPath),
         duration_seconds: Number.isFinite(duration) ? duration : null,
         qa: { auto: body.auto_qa ?? null }, claimed_at: null,
       }).eq("id", item.id);
@@ -115,7 +120,13 @@ Deno.serve(async (req) => {
         const { data: run } = await db().from("video_ad_runs").select("voice_credits_used").eq("id", item.run_id).single();
         await db().from("video_ad_runs").update({ voice_credits_used: (run?.voice_credits_used || 0) + credits }).eq("id", item.run_id);
       }
-      return json({ success: true, status: "qa" });
+      if (nextStatus === "ready") {
+        const { data: rest } = await db().from("video_ad_items").select("status").eq("run_id", item.run_id);
+        if ((rest || []).every((r: { status: string }) => ["ready", "approved", "posted", "pulled"].includes(r.status))) {
+          await db().from("video_ad_runs").update({ status: "review" }).eq("id", item.run_id);
+        }
+      }
+      return json({ success: true, status: nextStatus });
     }
 
     if (action === "fail") {

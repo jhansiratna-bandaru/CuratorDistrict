@@ -47,6 +47,12 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
   const [voiceOk, setVoiceOk] = useState(false);
   const [music, setMusic] = useState<"none" | "soft">("none");
 
+  const [week, setWeek] = useState<any | null>(null);
+  const loadLimits = useCallback(async () => {
+    try { setWeek((await callVideoAds({ action: "my_limits" })).week); } catch { /* limits are also checked on submit */ }
+  }, []);
+  useEffect(() => { loadLimits(); }, [loadLimits]);
+
   const load = useCallback(async () => {
     const { data } = await (supabase as any).from("video_ad_runs")
       .select("*, video_ad_items(*)").eq("seller_id", userId).neq("status", "cancelled")
@@ -109,12 +115,18 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
   });
 
   const submit = () => act(async () => {
-    await callVideoAds({
+    const res = await callVideoAds({
       action: "submit", run_id: run.id, face_choice: face, avatar_id: avatar, face_asset_path: facePath,
       face_consent: faceOk, voice_choice: voice, voice_consent: voiceOk, music,
     });
-    toast({ title: "Your videos are on their way. We'll show them here when they're ready." });
-    await load();
+    toast({
+      title: res.reason === "admin_over_cap"
+        ? "You've reached this month's video limit. Curator District will review this batch."
+        : res.reason === "admin_first_run"
+          ? "Your first videos are on their way. Our team checks them before you see them."
+          : "Your videos are on their way. We'll show them here when they're ready.",
+    });
+    await Promise.all([load(), loadLimits()]);
   });
 
   const itemAction = (body: Record<string, unknown>, done?: string) => act(async () => {
@@ -131,6 +143,15 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
         <h2 className="text-xl font-bold text-foreground flex items-center gap-2"><Clapperboard className="h-5 w-5" /> Make video ads</h2>
         <p className="text-sm text-muted-foreground mt-1">Add one product and get short video ads, one for each reason to buy. No filming, no editing.</p>
       </div>
+
+      {week && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-live="polite">
+          <span><strong className="text-foreground">{week.credits_left}</strong> of {week.credits_allowance} video credits left this week</span>
+          <span>{week.runs_used} of {week.max_runs} runs used</span>
+          <span>1 video = 1 credit · resets Monday</span>
+          {week.free_now && <span className="text-foreground font-medium">Free until {new Date(week.free_until).toLocaleDateString()}</span>}
+        </div>
+      )}
 
       <ol className="flex flex-wrap gap-2 text-xs" aria-label="Steps">
         {STEPS.map((s, i) => (
@@ -285,7 +306,7 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
         <div className="space-y-4">
           {["awaiting_approval", "queued", "rendering"].includes(run.status) && (
             <div className={`${card} text-sm text-foreground flex items-center gap-2`}>
-              <Loader2 className="h-4 w-4 animate-spin" /> Your videos are being made. Each one is checked by a person before you see it.
+              <Loader2 className="h-4 w-4 animate-spin" /> {run.status === "awaiting_approval" ? "Waiting for Curator District to start your videos." : "Your videos are being made. We'll show them here when they're ready."}
             </div>
           )}
           <div className="bg-foreground text-background rounded-xl px-4 py-2.5 text-sm inline-block">Nothing posts until you tap Post</div>

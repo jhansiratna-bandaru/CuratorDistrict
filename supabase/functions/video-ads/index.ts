@@ -8,6 +8,8 @@ import {
   ANGLE_LIBRARY, DEFAULT_PICKED, FACE_CONSENT_TEXT, MAX_CUSTOM, MAX_PICKED, MAX_REMAKES, SCRIPT_WORDS,
   VOICE_CONSENT_TEXT, angleLabel, buildBrief, cleanSuggestions, estimateVoiceCredits, parseJsonReply,
   photosProblem, scriptProblem, type Brief, type Script,
+  DEFAULT_MONTHLY_CREDIT_CAP, creditsThisMonth, monthStartIso, startDecision,
+  DEFAULT_MAX_RUNS_PER_WEEK, DEFAULT_WEEKLY_VIDEO_CREDITS, weekStartIso, weeklyLimitProblem, weeklyUsage, freeUntil,
 } from "../_shared/video-ads.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -47,6 +49,47 @@ async function loadItem(c: Caller, itemId: string) {
   if (!item) return null;
   const run = await loadRun(c, item.run_id);
   return run ? { item, run } : null;
+}
+
+/** The seller's trust flag and monthly cap (defaults when no row yet). */
+async function sellerSettings(sellerId: string) {
+  const { data } = await db().from("video_ad_sellers").select("*").eq("seller_id", sellerId).maybeSingle();
+  return {
+    trusted: Boolean(data?.trusted), cap: data?.monthly_credit_cap ?? DEFAULT_MONTHLY_CREDIT_CAP,
+    weeklyCredits: data?.weekly_video_credits ?? DEFAULT_WEEKLY_VIDEO_CREDITS,
+    maxRuns: data?.max_runs_per_week ?? DEFAULT_MAX_RUNS_PER_WEEK,
+    freeUntilOverride: (data?.free_until as string | null) ?? null,
+  };
+}
+
+/** End of the seller's free period (first 2 months after their shop opened, unless the admin set a date). */
+async function sellerFreeUntil(sellerId: string, override: string | null) {
+  if (override) return freeUntil(override, null);
+  const { data } = await db().from("subadmin_profiles").select("created_at").eq("user_id", sellerId).maybeSingle();
+  return freeUntil(null, data?.created_at ?? null);
+}
+
+/** CD credit use this week (1 video = 1 credit) and what's left. */
+async function sellerWeek(sellerId: string) {
+  const settings = await sellerSettings(sellerId);
+  const { data } = await db().from("video_ad_credit_ledger").select("credits, reason, created_at")
+    .eq("seller_id", sellerId).gte("created_at", weekStartIso());
+  const u = weeklyUsage(data || []);
+  const free_until = await sellerFreeUntil(sellerId, settings.freeUntilOverride);
+  return {
+    free_until, free_now: new Date().toISOString() < free_until,
+    runs_used: u.runs, max_runs: settings.maxRuns,
+    credits_used: u.credits, credits_allowance: settings.weeklyCredits + u.granted,
+    credits_left: Math.max(0, settings.weeklyCredits + u.granted - u.credits),
+    week_start: weekStartIso(),
+  };
+}
+
+async function sellerUsage(sellerId: string, excludeRunId?: string) {
+  const { data } = await db().from("video_ad_runs")
+    .select("id, status, created_at, voice_credit_estimate, voice_credits_used")
+    .eq("seller_id", sellerId).gte("created_at", monthStartIso());
+  return creditsThisMonth((data || []).filter((r: any) => r.id !== excludeRunId));
 }
 
 /** A seller-uploaded path must sit in that seller's own private folder. */
@@ -150,6 +193,11 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
+    if (action === "my_limits") {
+      if (!c.userId) return fail("Please sign in.", 401);
+      return json({ success: true, week: await sellerWeek(c.userId) });
+    }
+
     // ---------- 1. Product ----------
     if (action === "create_run") {
       const productId = String(body.product_id || "");
@@ -248,6 +296,19 @@ Deno.serve(async (req) => {
 
       const { data: picked } = await db().from("video_ad_items").select("*").eq("run_id", run.id).eq("picked", true).order("rank");
       if (!picked?.length) return fail("Pick at least one angle first.");
+      // Weekly limits (CD credits: 1 video = 1 credit). The admin's own test runs are not limited.
+      const limitsApply = !(c.isAdmin && c.userId === run.seller_id);
+      if (limitsApply) {
+        const settings = await sellerSettings(run.seller_id);
+        const { data: ledger } = await db().from("video_ad_credit_ledger").select("credits, reason, created_at")
+          .eq("seller_id", run.seller_id).gte("created_at", weekStartIso());
+        const u = weeklyUsage(ledger || []);
+        const problem = weeklyLimitProblem({
+          runsThisWeek: u.runs, maxRuns: settings.maxRuns, creditsUsed: u.credits,
+          allowance: settings.weeklyCredits, granted: u.granted, needed: picked.length,
+        });
+        if (problem) return fail(problem);
+      }
       const scripts: Script[] = [];
       for (const it of picked) {
         const s = await writeScript(run.brief, it, run.research || undefined);
@@ -255,13 +316,35 @@ Deno.serve(async (req) => {
         await db().from("video_ad_items").update({ script: s, caption: s.caption, status: "scripted" }).eq("id", it.id);
       }
       await db().from("video_ad_items").delete().eq("run_id", run.id).eq("picked", false);
+      if (limitsApply) {
+        const freeEnd = await sellerFreeUntil(run.seller_id, (await sellerSettings(run.seller_id)).freeUntilOverride);
+        const { error: ledgerError } = await db().from("video_ad_credit_ledger").insert({
+          seller_id: run.seller_id, run_id: run.id, credits: -picked.length, reason: "video_run",
+          billable: new Date().toISOString() >= freeEnd,
+          note: `${picked.length} video${picked.length === 1 ? "" : "s"}`,
+        });
+        if (ledgerError) throw ledgerError;
+      }
       await db().from("video_ad_runs").update({
         face_choice: face, avatar_id: face === "ai_creator" ? String(body.avatar_id) : null,
         face_asset_path: face === "own" ? String(body.face_asset_path) : null,
         voice_choice: voice, music: body.music === "soft" ? "soft" : "none",
         voice_credit_estimate: estimateVoiceCredits(scripts), status: "awaiting_approval",
       }).eq("id", run.id);
-      return json({ success: true, status: "awaiting_approval", videos: picked.length });
+
+      // Trusted sellers under their monthly cap start right away; first runs and over-cap runs wait for the admin.
+      const estimate = estimateVoiceCredits(scripts);
+      const settings = await sellerSettings(run.seller_id);
+      const used = await sellerUsage(run.seller_id, run.id);
+      const decision = startDecision({ trusted: settings.trusted, cap: settings.cap, used, estimate });
+      if (decision === "auto") {
+        await db().from("video_ad_items").update({ status: "queued" }).eq("run_id", run.id).eq("status", "scripted");
+        await db().from("video_ad_runs").update({ status: "queued", admin_approved_at: new Date().toISOString() }).eq("id", run.id);
+      }
+      return json({
+        success: true, status: decision === "auto" ? "queued" : "awaiting_approval", reason: decision,
+        videos: picked.length, credits: { estimate, used, cap: settings.cap },
+      });
     }
 
     // ---------- 4. Review & post (seller) ----------
@@ -308,7 +391,53 @@ Deno.serve(async (req) => {
         const { data: shops } = sellerIds.length
           ? await db().from("subadmin_profiles").select("user_id, display_name, shop_slug").in("user_id", sellerIds)
           : { data: [] as any[] };
-        return json({ success: true, runs, shops });
+        const { data: settings } = sellerIds.length
+          ? await db().from("video_ad_sellers").select("*").in("seller_id", sellerIds)
+          : { data: [] as any[] };
+        const sellers = await Promise.all(sellerIds.map(async (id) => {
+          const row = (settings || []).find((x: any) => x.seller_id === id);
+          return {
+            seller_id: id, trusted: Boolean(row?.trusted), monthly_credit_cap: row?.monthly_credit_cap ?? DEFAULT_MONTHLY_CREDIT_CAP,
+            used_this_month: await sellerUsage(id), week: await sellerWeek(id),
+            weekly_video_credits: row?.weekly_video_credits ?? DEFAULT_WEEKLY_VIDEO_CREDITS,
+            max_runs_per_week: row?.max_runs_per_week ?? DEFAULT_MAX_RUNS_PER_WEEK,
+          };
+        }));
+        return json({ success: true, runs, shops, sellers });
+      }
+
+      if (action === "admin_set_seller") {
+        const sellerId = String(body.seller_id || "");
+        if (!sellerId) return fail("Seller missing.");
+        const current = await sellerSettings(sellerId);
+        const trusted = typeof body.trusted === "boolean" ? body.trusted : current.trusted;
+        const cap = body.monthly_credit_cap === undefined ? current.cap : Math.round(Number(body.monthly_credit_cap));
+        if (!Number.isFinite(cap) || cap < 0 || cap > 1_000_000) return fail("Enter a monthly cap between 0 and 1,000,000 credits.");
+        const weekly = body.weekly_video_credits === undefined ? current.weeklyCredits : Math.round(Number(body.weekly_video_credits));
+        const maxRuns = body.max_runs_per_week === undefined ? current.maxRuns : Math.round(Number(body.max_runs_per_week));
+        if (!Number.isFinite(weekly) || weekly < 0 || weekly > 1000) return fail("Weekly video credits must be 0–1000.");
+        if (!Number.isFinite(maxRuns) || maxRuns < 0 || maxRuns > 100) return fail("Runs per week must be 0–100.");
+        const { error } = await db().from("video_ad_sellers").upsert({
+          seller_id: sellerId, trusted, monthly_credit_cap: cap, weekly_video_credits: weekly, max_runs_per_week: maxRuns,
+          free_until: body.free_until === undefined ? current.freeUntilOverride
+            : (body.free_until && !Number.isNaN(Date.parse(String(body.free_until))) ? new Date(String(body.free_until)).toISOString() : null),
+          trusted_at: trusted && !current.trusted ? new Date().toISOString() : undefined,
+          trusted_by: trusted && !current.trusted ? c.userId : undefined,
+        }, { onConflict: "seller_id" });
+        if (error) throw error;
+        return json({ success: true });
+      }
+
+      // Extra CD credits for this week (e.g. a purchased credit pack, or a goodwill top-up).
+      if (action === "admin_grant_credits") {
+        const sellerId = String(body.seller_id || "");
+        const credits = Math.round(Number(body.credits));
+        if (!sellerId || !Number.isFinite(credits) || credits < 1 || credits > 1000) return fail("Grant between 1 and 1000 credits.");
+        const { error } = await db().from("video_ad_credit_ledger").insert({
+          seller_id: sellerId, credits, reason: "grant", billable: false, note: String(body.note || "").slice(0, 300) || null, created_by: c.userId,
+        });
+        if (error) throw error;
+        return json({ success: true });
       }
 
       if (action === "admin_approve_credits") {
@@ -324,13 +453,23 @@ Deno.serve(async (req) => {
       if (action === "admin_cancel") {
         const run = await loadRun(c, String(body.run_id || ""));
         if (!run) return fail("Run not found.", 404);
+        const { data: unmade } = await db().from("video_ad_items").select("id").eq("run_id", run.id)
+          .in("status", ["scripted", "queued"]);
         await db().from("video_ad_runs").update({ status: "cancelled" }).eq("id", run.id);
         await db().from("video_ad_items").update({ status: "pulled" }).eq("run_id", run.id)
           .in("status", ["suggested", "scripted", "queued"]);
-        return json({ success: true });
+        // Give back credits for videos that were never made.
+        const { data: charged } = await db().from("video_ad_credit_ledger").select("id, billable").eq("run_id", run.id).eq("reason", "video_run").limit(1);
+        if (charged?.length && unmade?.length) {
+          await db().from("video_ad_credit_ledger").insert({
+            seller_id: run.seller_id, run_id: run.id, credits: unmade.length, reason: "refund", billable: charged[0].billable,
+            note: "Run stopped before these videos were made", created_by: c.userId,
+          });
+        }
+        return json({ success: true, refunded: charged?.length ? unmade?.length || 0 : 0 });
       }
 
-      // Human QA is mandatory (FR-25): the worker's checks only flag; a person passes it.
+      // Human QA: every video of a seller's first run, and any trusted-seller video the automatic checks flag.
       if (action === "admin_qa") {
         const found = await loadItem(c, String(body.item_id || ""));
         if (!found || found.item.status !== "qa") return fail("This video is not waiting for QA.");
@@ -343,6 +482,14 @@ Deno.serve(async (req) => {
           const { data: rest } = await db().from("video_ad_items").select("status").eq("run_id", found.run.id);
           if ((rest || []).every((r: any) => ["ready", "approved", "posted", "pulled"].includes(r.status))) {
             await db().from("video_ad_runs").update({ status: "review" }).eq("id", found.run.id);
+            // First run passed your check: the seller is trusted from now on (keeps their cap).
+            const settings = await sellerSettings(found.run.seller_id);
+            if (!settings.trusted) {
+              await db().from("video_ad_sellers").upsert({
+                seller_id: found.run.seller_id, trusted: true, monthly_credit_cap: settings.cap,
+                trusted_at: new Date().toISOString(), trusted_by: c.userId,
+              }, { onConflict: "seller_id" });
+            }
           }
         }
         return json({ success: true });

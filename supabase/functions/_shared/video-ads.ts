@@ -144,3 +144,85 @@ export const FACE_CONSENT_TEXT =
   "I agree my face may be animated for my own videos only. It is never used for anyone else, and I can delete it anytime.";
 export const VOICE_CONSENT_TEXT =
   "I agree my voice may be cloned for my own videos only. It is never used for anyone else, and I can delete it anytime.";
+
+// ---------- Per-seller trust and monthly spending cap ----------
+export const DEFAULT_MONTHLY_CREDIT_CAP = 5000;
+/** Runs in these states have spent or reserved credits. */
+const SPENDING_STATUSES = new Set(["queued", "rendering", "review", "done"]);
+
+export function monthStartIso(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+/** Credits a seller has used or reserved this month (the larger of estimate and actual per run). */
+export function creditsThisMonth(
+  runs: { status: string; created_at: string; voice_credit_estimate?: number | null; voice_credits_used?: number | null }[],
+  now = new Date(),
+): number {
+  const start = monthStartIso(now);
+  return runs
+    .filter((r) => SPENDING_STATUSES.has(r.status) && r.created_at >= start)
+    .reduce((sum, r) => sum + Math.max(r.voice_credit_estimate || 0, r.voice_credits_used || 0), 0);
+}
+
+export type StartDecision = "auto" | "admin_first_run" | "admin_over_cap";
+
+/** Trusted sellers under their cap start by themselves; everything else waits for the admin. */
+export function startDecision(s: { trusted: boolean; cap: number; used: number; estimate: number }): StartDecision {
+  if (!s.trusted) return "admin_first_run";
+  if (s.used + s.estimate > s.cap) return "admin_over_cap";
+  return "auto";
+}
+
+// ---------- CD credits: 1 video = 1 credit, weekly allowance + max runs per week ----------
+export const DEFAULT_WEEKLY_VIDEO_CREDITS = 16;
+export const DEFAULT_MAX_RUNS_PER_WEEK = 4;
+
+/** Monday 00:00 UTC of the current week. */
+export function weekStartIso(now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const back = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString();
+}
+
+type LedgerRow = { credits: number; reason: string; created_at: string };
+
+/** Runs started and credits used this week, net of refunds. */
+export function weeklyUsage(rows: LedgerRow[], now = new Date()) {
+  const start = weekStartIso(now);
+  const week = rows.filter((r) => r.created_at >= start);
+  const runs = week.filter((r) => r.reason === "video_run").length;
+  const credits = Math.max(0, -week.reduce((sum, r) => sum + (r.reason === "grant" ? 0 : r.credits), 0));
+  const granted = week.filter((r) => r.reason === "grant").reduce((sum, r) => sum + r.credits, 0);
+  return { runs, credits, granted };
+}
+
+/** Why this run can't start this week, or null. */
+export function weeklyLimitProblem(s: {
+  runsThisWeek: number; maxRuns: number; creditsUsed: number; allowance: number; granted: number; needed: number;
+}): string | null {
+  if (s.runsThisWeek >= s.maxRuns) return `You've used all ${s.maxRuns} video runs for this week. New runs open on Monday.`;
+  const left = s.allowance + s.granted - s.creditsUsed;
+  if (s.needed > left) return `This needs ${s.needed} video credits and you have ${Math.max(0, left)} left this week. Pick fewer angles or wait until Monday.`;
+  return null;
+}
+
+// ---------- Free period: the first 2 months after a shop opens ----------
+export const FREE_MONTHS = 2;
+
+export function addMonths(iso: string, months: number): string {
+  const d = new Date(iso);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString();
+}
+
+/** Admin override first, else shop open date + 2 months, else 2 months from now. */
+export function freeUntil(override: string | null | undefined, shopOpenedAt: string | null | undefined, now = new Date()): string {
+  if (override) return new Date(override).toISOString();
+  return addMonths(shopOpenedAt || now.toISOString(), FREE_MONTHS);
+}
