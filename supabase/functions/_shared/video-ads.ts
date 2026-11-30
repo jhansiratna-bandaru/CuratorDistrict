@@ -175,7 +175,7 @@ export function startDecision(s: { trusted: boolean; cap: number; used: number; 
 }
 
 // ---------- CD credits: 1 video = 1 credit, weekly allowance + max runs per week ----------
-export const DEFAULT_WEEKLY_VIDEO_CREDITS = 16;
+export const DEFAULT_WEEKLY_VIDEO_CREDITS = 8;
 export const DEFAULT_MAX_RUNS_PER_WEEK = 4;
 
 /** Monday 00:00 UTC of the current week. */

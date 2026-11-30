@@ -76,7 +76,7 @@ CREATE TABLE public.video_ad_sellers (
   -- internal ElevenLabs cost guard
   monthly_credit_cap integer NOT NULL DEFAULT 5000 CHECK (monthly_credit_cap >= 0),
   -- CD credits: 1 video = 1 credit; weekly allowance and max runs per week (weeks start Monday, UTC)
-  weekly_video_credits integer NOT NULL DEFAULT 16 CHECK (weekly_video_credits >= 0),
+  weekly_video_credits integer NOT NULL DEFAULT 8 CHECK (weekly_video_credits >= 0),
   max_runs_per_week integer NOT NULL DEFAULT 4 CHECK (max_runs_per_week >= 0),
   -- Free period: credits used before this are logged but not billable. NULL = 2 months after the shop opened.
   free_until timestamptz,

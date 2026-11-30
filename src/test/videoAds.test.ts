@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANGLE_LIBRARY, buildBrief, cleanSuggestions, estimateVoiceCredits, parseJsonReply, photosProblem,
   screenText, scriptProblem, spokenText, NOT_PROVIDED, type Script, creditsThisMonth, startDecision,
-  weekStartIso, weeklyUsage, weeklyLimitProblem, freeUntil, addMonths,
+  weekStartIso, weeklyUsage, weeklyLimitProblem, freeUntil, addMonths, DEFAULT_WEEKLY_VIDEO_CREDITS, DEFAULT_MAX_RUNS_PER_WEEK,
 } from "../../supabase/functions/_shared/video-ads";
 
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
@@ -15,6 +15,11 @@ const script = (extra = 0): Script => ({
 });
 
 describe("video ads rules", () => {
+  it("defaults to 8 videos and 4 runs a week", () => {
+    expect(DEFAULT_WEEKLY_VIDEO_CREDITS).toBe(8);
+    expect(DEFAULT_MAX_RUNS_PER_WEEK).toBe(4);
+  });
+
   it("has exactly the 16 PRD angles", () => {
     expect(ANGLE_LIBRARY).toHaveLength(16);
   });
@@ -97,7 +102,7 @@ describe("video ads rules", () => {
     const u = weeklyUsage(rows, now);
     expect(u).toEqual({ runs: 2, credits: 8, granted: 5 });
     const base = { runsThisWeek: u.runs, maxRuns: 4, creditsUsed: u.credits, allowance: 16, granted: u.granted };
-    expect(weeklyLimitProblem({ ...base, needed: 6 })).toBeNull(); // 13 left
+    expect(weeklyLimitProblem({ ...base, needed: 6 })).toBeNull(); // 13 left (16 allowance here)
     expect(weeklyLimitProblem({ ...base, needed: 14 })).toMatch(/13 left/);
     expect(weeklyLimitProblem({ ...base, runsThisWeek: 4, needed: 1 })).toMatch(/all 4 video runs/);
   });

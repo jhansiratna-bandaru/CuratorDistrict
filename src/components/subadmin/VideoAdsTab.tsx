@@ -152,6 +152,13 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
           {week.free_now && <span className="text-foreground font-medium">Free until {new Date(week.free_until).toLocaleDateString()}</span>}
         </div>
       )}
+      {week && week.credits_left <= 2 && run?.status !== "review" && (
+        <div role="status" className="rounded-xl border border-border bg-secondary px-4 py-2.5 text-sm text-foreground">
+          {week.credits_left === 0
+            ? "You've used this week's video credits. They come back on Monday."
+            : `Only ${week.credits_left} video credit${week.credits_left === 1 ? "" : "s"} left this week. Pick ${week.credits_left === 1 ? "1 angle" : "up to 2 angles"}.`}
+        </div>
+      )}
 
       <ol className="flex flex-wrap gap-2 text-xs" aria-label="Steps">
         {STEPS.map((s, i) => (
@@ -227,7 +234,9 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
               Each angle you keep becomes one video. Keep the ones that feel true.
               {run?.research?.patterns?.length ? " Ranked by what is working now for similar products." : ""}
             </p>
-            <div aria-live="polite" className="text-sm font-semibold text-foreground">{pickedCount} picked · {pickedCount} videos</div>
+            <div aria-live="polite" className="text-sm font-semibold text-foreground">
+              {pickedCount} picked · uses {pickedCount} credit{pickedCount === 1 ? "" : "s"}{week ? ` of ${week.credits_left} left` : ""}
+            </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             {items.filter((i) => !i.custom).map((i) => (
@@ -297,7 +306,7 @@ export default function VideoAdsTab({ userId, products }: { userId: string; prod
             </div>
           </fieldset>
           <div className="flex justify-end">
-            <button onClick={submit} disabled={busy} className={primary}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Writing your scripts…" : "Make my videos"}</button>
+            <button onClick={submit} disabled={busy} className={primary}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Writing your scripts…" : `Make my videos · uses ${items.filter((i) => i.picked).length} credit${items.filter((i) => i.picked).length === 1 ? "" : "s"}`}</button>
           </div>
         </div>
       )}

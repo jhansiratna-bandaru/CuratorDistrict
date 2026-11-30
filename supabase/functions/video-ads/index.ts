@@ -92,6 +92,18 @@ async function sellerUsage(sellerId: string, excludeRunId?: string) {
   return creditsThisMonth((data || []).filter((r: any) => r.id !== excludeRunId));
 }
 
+/** Gives back CD credits for videos a seller was charged for but never got (same billable flag as the charge). */
+async function refundCredits(run: any, count: number, note: string, by: string | null) {
+  if (count < 1) return 0;
+  const { data: charged } = await db().from("video_ad_credit_ledger").select("billable")
+    .eq("run_id", run.id).eq("reason", "video_run").limit(1);
+  if (!charged?.length) return 0;
+  await db().from("video_ad_credit_ledger").insert({
+    seller_id: run.seller_id, run_id: run.id, credits: count, reason: "refund", billable: charged[0].billable, note, created_by: by,
+  });
+  return count;
+}
+
 /** A seller-uploaded path must sit in that seller's own private folder. */
 const ownPath = (sellerId: string, p: unknown) =>
   typeof p === "string" && p.startsWith(`${sellerId}/`) && !p.includes("..") && p.length < 400;
@@ -459,14 +471,8 @@ Deno.serve(async (req) => {
         await db().from("video_ad_items").update({ status: "pulled" }).eq("run_id", run.id)
           .in("status", ["suggested", "scripted", "queued"]);
         // Give back credits for videos that were never made.
-        const { data: charged } = await db().from("video_ad_credit_ledger").select("id, billable").eq("run_id", run.id).eq("reason", "video_run").limit(1);
-        if (charged?.length && unmade?.length) {
-          await db().from("video_ad_credit_ledger").insert({
-            seller_id: run.seller_id, run_id: run.id, credits: unmade.length, reason: "refund", billable: charged[0].billable,
-            note: "Run stopped before these videos were made", created_by: c.userId,
-          });
-        }
-        return json({ success: true, refunded: charged?.length ? unmade?.length || 0 : 0 });
+        const refunded = await refundCredits(run, unmade?.length || 0, "Run stopped before these videos were made", c.userId);
+        return json({ success: true, refunded });
       }
 
       // Human QA: every video of a seller's first run, and any trusted-seller video the automatic checks flag.
@@ -506,8 +512,11 @@ Deno.serve(async (req) => {
       if (action === "admin_pull") {
         const found = await loadItem(c, String(body.item_id || ""));
         if (!found) return fail("Video not found.", 404);
+        if (found.item.status === "pulled") return json({ success: true, refunded: 0 });
         await db().from("video_ad_items").update({ status: "pulled", qa_notes: String(body.notes || "").slice(0, 1000) || null }).eq("id", found.item.id);
-        return json({ success: true });
+        // A pulled video is never one the seller keeps, so its credit comes back.
+        const refunded = await refundCredits(found.run, 1, "Video pulled by Curator District", c.userId);
+        return json({ success: true, refunded });
       }
     }
 
