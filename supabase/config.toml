@@ -65,3 +65,9 @@ verify_jwt = false
 
 [functions.admin-alerts]
 verify_jwt = false
+
+[functions.video-ads]
+verify_jwt = false
+
+[functions.video-ads-worker]
+verify_jwt = false

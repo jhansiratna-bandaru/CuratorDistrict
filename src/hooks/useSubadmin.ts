@@ -83,6 +83,7 @@ export const PAGE_OPTIONS = [
   { id: "add", label: "Add Product" },
   { id: "ai", label: "Content Assistant" },
   { id: "social", label: "Social Posts" },
+  { id: "video-ads", label: "Make video ads" },
   { id: "import", label: "Auto-Import" },
   { id: "orders", label: "Orders" },
   { id: "delivery", label: "Delivery" },
