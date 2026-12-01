@@ -1,4 +1,4 @@
-// Resilient fetch for the Lovable AI gateway.
+// Resilient fetch for AI gateways (Lovable AI gateway, OpenRouter).
 // Transient network faults ("tls handshake eof", connection reset, dns) surface
 // as thrown TypeErrors from fetch — retry those with backoff instead of failing
 // the whole generation. Also retries 429/5xx once the body is safe to re-send.

@@ -17,19 +17,34 @@ const json = (body: unknown, status = 200) =>
 const fail = (message: string, status = 400) => json({ success: false, message }, status);
 
 const db = () => serviceClient();
-const AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const AI_MODEL = "google/gemini-3-flash-preview";
+// AI (angles, research summary, scripts) goes through OpenRouter. The key lives only in backend
+// secrets (OPENROUTER_API_KEY); the model can be swapped without a code change (VIDEO_ADS_AI_MODEL).
+const AI_URL = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_AI_MODEL = "~anthropic/claude-sonnet-latest";
 const AI_AVATARS = new Set(["creator_1", "creator_2", "creator_3"]);
 
 async function ai(system: string, user: string): Promise<unknown> {
-  const key = Deno.env.get("LOVABLE_API_KEY");
+  const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) throw new Error("AI is not configured.");
+  const model = Deno.env.get("VIDEO_ADS_AI_MODEL") || DEFAULT_AI_MODEL;
   const resp = await aiFetch(AI_URL, {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: AI_MODEL, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://www.curatordistrict.com",
+      "X-OpenRouter-Title": "Curator District",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      max_completion_tokens: 2000,
+    }),
   }, { label: "video-ads" });
-  if (!resp.ok) throw new Error("The writing service is busy. Please try again in a minute.");
+  if (!resp.ok) {
+    console.error("[video-ads] OpenRouter", resp.status, (await resp.text()).slice(0, 300));
+    throw new Error("The writing service is busy. Please try again in a minute.");
+  }
   const data = await resp.json();
   return parseJsonReply(String(data?.choices?.[0]?.message?.content || ""));
 }
