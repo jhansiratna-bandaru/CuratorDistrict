@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search, Menu, X, LogIn, LogOut, Home, TrendingUp, Tag, Sparkles,
-  ChevronRight, Bell, Heart, User, MessageCircle, Instagram,
+  ChevronRight, Bell, Heart, User, MessageCircle, Instagram, Layers3,
+  TrendingDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -198,6 +199,8 @@ const Navbar = () => {
                   { icon: TrendingUp, label: "Trending Deals", path: "/search?q=trending" },
                   { icon: Sparkles, label: "Best Deals", path: "/search?q=best deals" },
                   { icon: Tag, label: "All Deals", path: "/search?q=" },
+                  { icon: Layers3, label: "Shop the Look", path: "/looks" },
+                  { icon: TrendingDown, label: "Price Drops", path: "/price-drops" },
                   { icon: Bell, label: "Email Alerts", path: "/subscribe" },
                 ].map((item) => (
                   <button key={item.label} onClick={() => menuNavigate(item.path)}

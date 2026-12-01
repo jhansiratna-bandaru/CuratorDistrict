@@ -22,6 +22,13 @@ describe("automatic admin alerts", () => {
     expect(selectEvents(many, prefs)).toHaveLength(MAX_EVENTS);
   });
 
+  it("includes watchdog alerts by default and respects switching them off", () => {
+    const enabled = parsePrefs(JSON.stringify({ recipient: "owner@example.com" }))!;
+    expect(selectEvents([ev("deal_watchdog", 1)], enabled)).toHaveLength(1);
+    const disabled = parsePrefs(JSON.stringify({ recipient: "owner@example.com", deal_watchdog: false }))!;
+    expect(selectEvents([ev("deal_watchdog", 1)], disabled)).toHaveLength(0);
+  });
+
   it("names the count in the subject when several things happened", () => {
     expect(buildDigest([ev("new_application", 1), ev("new_order", 2)]).subject).toBe("Curator District: 2 new updates");
   });

@@ -25,6 +25,8 @@ const Footer = () => {
       items: [
         { label: "All Deals", to: "/search?q=" },
         { label: "Trending", to: "/search?q=trending" },
+        { label: "Shop the Look", to: "/looks" },
+        { label: "Price Drops", to: "/price-drops" },
         { label: "Categories", to: "/search?q=" },
         { label: "Brands", to: "/search?q=" },
         { label: "Wishlist", to: "/wishlist" },

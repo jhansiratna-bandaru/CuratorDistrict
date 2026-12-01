@@ -125,6 +125,19 @@
 - [x] Make saved AI/API keys write-only (shown as "saved ••••1234", replace or clear only); CD API keys shown once on creation
 - [x] Combine duplicate admin pages into sections: shops (Shops/Shop access/Managed shops), analytics, Amazon, AI keys, Reel studio, Linktree; old links keep working
 
+## Deal watchdog (Nov 28)
+- [x] Record significant Amazon price drops and real stock changes without treating failed checks as stockouts
+- [x] Add admin review, hot-deal featuring, AI post handoff, manual checks, and alert preferences
+- [x] Test trigger rules, permissions, admin desktop/mobile flow, and automatic alert selection
+
+## Shop the Look bundles (Nov 28)
+- [x] Reuse curator collections for admin-managed 2–5 product looks with cover, description, ordering, and product selection
+- [x] Add shopper-facing look cards that open the complete filtered product set on each curator storefront
+- [x] Test selection rules and verify admin and shopper flows on desktop/mobile
+- [x] Add a global Shop the Look page with all-store discovery, search, filters, curator attribution, and complete shopping view
+- [x] Add a homepage Trending Looks section and global navigation links
+- [x] Verify global looks and homepage discovery on desktop/mobile with real data, affiliate tracking, and own-shop Add to Bag (103 tests)
+
 ## Shopper page fixes (Nov 22)
 - [x] Fit header on 1280px laptops; show account button on tablets
 - [x] Add mobile bottom menu to cart, saved, profile, curator shop, apply and referral pages

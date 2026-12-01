@@ -1,7 +1,7 @@
 // Pure helpers for the automatic admin alert email (unit-tested in src/test/adminAlerts.test.ts).
-export type AlertKind = "new_application" | "new_order" | "new_subscriber" | "failed_email";
+export type AlertKind = "new_application" | "new_order" | "new_subscriber" | "failed_email" | "deal_watchdog";
 export type AlertPrefs = { recipient: string } & Record<AlertKind, boolean>;
-export const DEFAULT_PREFS: AlertPrefs = { recipient: "", new_application: true, new_order: true, new_subscriber: false, failed_email: true };
+export const DEFAULT_PREFS: AlertPrefs = { recipient: "", new_application: true, new_order: true, new_subscriber: false, failed_email: true, deal_watchdog: true };
 
 export interface AlertEvent { key: string; kind: AlertKind; at: string; line: string }
 
@@ -22,6 +22,7 @@ const LABELS: Record<AlertKind, string> = {
   new_order: "New paid orders",
   new_subscriber: "New deal-alert subscribers",
   failed_email: "Emails that could not be sent",
+  deal_watchdog: "Amazon deal watchdog",
 };
 
 /** Keeps only switched-on alert types, newest first, capped so one email stays readable. */

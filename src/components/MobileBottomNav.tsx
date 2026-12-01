@@ -1,4 +1,4 @@
-import { Home, Heart, Sparkles, Store, User, X } from "lucide-react";
+import { Home, Heart, Sparkles, Store, User, X, Layers3 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -32,7 +32,7 @@ const MobileBottomNav = () => {
 
   const items = [
     { icon: Home, label: "Home", active: path === "/", action: () => navigate("/") },
-    { icon: Store, label: "Shops", active: shopsOpen || path.startsWith("/shop"), action: () => setShopsOpen(true) },
+    { icon: Store, label: "Shops", active: shopsOpen || path.startsWith("/shop") || path === "/looks", action: () => setShopsOpen(true) },
     { icon: Sparkles, label: "Discover", active: path.startsWith("/ai"), action: () => navigate("/ai"), highlight: true },
     { icon: Heart, label: "Saved", active: path.startsWith("/wishlist"), action: () => navigate("/wishlist") },
     {
@@ -82,6 +82,21 @@ const MobileBottomNav = () => {
                 </Button>
               </div>
               <div className="px-3 pb-3">
+                <Button variant="ghost"
+                  onClick={() => {
+                    setShopsOpen(false);
+                    navigate("/looks");
+                  }}
+                  className="mb-2 w-full flex items-center gap-3 border border-border bg-secondary/50 px-3 py-2.5 rounded-2xl hover:bg-secondary"
+                >
+                  <span className="h-10 w-10 rounded-full bg-background flex items-center justify-center shrink-0 ring-1 ring-border">
+                    <Layers3 className="h-4 w-4 text-primary" />
+                  </span>
+                  <span className="min-w-0 text-left">
+                    <span className="block text-sm font-medium text-foreground">Shop the Look</span>
+                    <span className="block text-[10px] text-muted-foreground">Complete edits from every store</span>
+                  </span>
+                </Button>
                 {(shops ?? []).map((s) => (
                   <Button variant="ghost"
                     key={s.shop_slug}

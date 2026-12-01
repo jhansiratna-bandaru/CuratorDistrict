@@ -17,6 +17,9 @@ import SupportChat from "@/components/SupportChat";
 import ShopEditor from "./pages/ShopEditor";
 import Index from "./pages/Index";
 import SearchResults from "./pages/SearchResults";
+import LooksPage from "./pages/LooksPage";
+import PriceDropsPage from "./pages/PriceDropsPage";
+import CuratorBioPage from "./pages/CuratorBioPage";
 import AiSearch from "./pages/AiSearch";
 import ProductDetail from "./pages/ProductDetail";
 import AdminLogin from "./pages/AdminLogin";
@@ -60,6 +63,9 @@ const ApplicationRoutes = () => (
     <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/search" element={<SearchResults />} />
+        <Route path="/looks" element={<LooksPage />} />
+        <Route path="/price-drops" element={<PriceDropsPage />} />
+        <Route path="/c/:slug" element={<CuratorBioPage />} />
         <Route path="/ai" element={<AiSearch />} />
         <Route path="/product/:id" element={<ProductDetail />} />
         <Route path="/login" element={<AuthPage mode="login" />} />

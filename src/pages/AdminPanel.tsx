@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProducts, useCategories, usePlatforms, useClickStats } from "@/hooks/useData";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import {
-  ShoppingBag, Plus, Trash2, LogOut, LayoutDashboard, Package, Tag, Edit, Link2, ExternalLink,
+  ShoppingBag, Plus, Trash2, LogOut, LayoutDashboard, Package, Tag, Edit, Link2, ExternalLink, Layers3,
   Store, Send, CheckCircle, AlertCircle, Loader2, RefreshCw, Wand2, TreePine, BarChart3, TrendingUp, MapPin, MousePointer, MessageCircle, Settings, Globe, Mail, Image as ImageIcon, Zap, Film, Sparkles, Check, Users, Bot,
   Truck, Megaphone, Workflow, Activity, ShieldCheck, Plug, Radio, Search, ChevronDown, Menu, X,
 } from "lucide-react";
@@ -30,6 +30,8 @@ import ClickAnalyticsTab from "@/components/admin/ClickAnalyticsTab";
 import EmailsTab from "@/components/admin/EmailsTab";
 import EmailSetupTab from "@/components/admin/EmailSetupTab";
 import ExpiredProductsTab from "@/components/admin/ExpiredProductsTab";
+import DealWatchdogTab from "@/components/admin/DealWatchdogTab";
+import ShopTheLookTab from "@/components/admin/ShopTheLookTab";
 import CuratorAppsTab from "@/components/admin/CuratorAppsTab";
 import PageAnalyticsTab from "@/components/admin/PageAnalyticsTab";
 import CardDesignTab from "@/components/admin/CardDesignTab";
@@ -43,6 +45,8 @@ import N8nTab from "@/components/admin/N8nTab";
 import ApiWebhooksTab from "@/components/admin/ApiWebhooksTab";
 import MetaIntegrationTab from "@/components/admin/MetaIntegrationTab";
 import ReelWebhooksTab from "@/components/admin/ReelWebhooksTab";
+import VideoAdsAdminTab from "@/components/admin/VideoAdsAdminTab";
+import VideoAdsTab from "@/components/subadmin/VideoAdsTab";
 import PrintOnDemandTab from "@/components/admin/PrintOnDemandTab";
 import SendToStudioButton from "@/components/admin/SendToStudioButton";
 import WhatsAppTab from "@/components/admin/WhatsAppTab";
@@ -83,8 +87,8 @@ const InputField = ({ label, ...props }: any) => (
 );
 
 
-type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "meta" | "reel-webhooks" | "whatsapp" | "linktree" | "banners" | "seasons-moods" | "live" | "integrations" | "print-on-demand" | "subadmins" | "sub-access" | "managed-shops" | "subshop-analytics" | "curators" | "expired" | "card-design" | "enhance-prompts" | "merchandising" | "growth" | "emails" | "email-setup" | "settings";
-const ADMIN_TAB_IDS = new Set<string>(["dashboard", "analytics", "page-analytics", "products", "orders", "own-products", "delivery", "categories", "brands", "links", "ai-assistant", "amazon-account", "amazon-global", "zernio", "instagram", "post-settings", "n8n", "api", "meta", "reel-webhooks", "whatsapp", "linktree", "banners", "seasons-moods", "live", "integrations", "print-on-demand", "subadmins", "sub-access", "managed-shops", "subshop-analytics", "curators", "expired", "card-design", "enhance-prompts", "merchandising", "growth", "emails", "email-setup", "settings"]);
+type AdminTab = "dashboard" | "analytics" | "page-analytics" | "products" | "orders" | "own-products" | "delivery" | "categories" | "brands" | "links" | "ai-assistant" | "amazon-account" | "amazon-global" | "zernio" | "instagram" | "post-settings" | "n8n" | "api" | "meta" | "reel-webhooks" | "video-ads" | "make-video-ads" | "whatsapp" | "linktree" | "banners" | "seasons-moods" | "live" | "integrations" | "print-on-demand" | "subadmins" | "sub-access" | "managed-shops" | "subshop-analytics" | "curators" | "expired" | "watchdog" | "card-design" | "enhance-prompts" | "merchandising" | "shop-looks" | "growth" | "emails" | "email-setup" | "settings";
+const ADMIN_TAB_IDS = new Set<string>(["dashboard", "analytics", "page-analytics", "products", "orders", "own-products", "delivery", "categories", "brands", "links", "ai-assistant", "amazon-account", "amazon-global", "zernio", "instagram", "post-settings", "n8n", "api", "meta", "reel-webhooks", "video-ads", "make-video-ads", "whatsapp", "linktree", "banners", "seasons-moods", "live", "integrations", "print-on-demand", "subadmins", "sub-access", "managed-shops", "subshop-analytics", "curators", "expired", "watchdog", "card-design", "enhance-prompts", "merchandising", "shop-looks", "growth", "emails", "email-setup", "settings"]);
 // Pages whose own component has no page title; the admin shell shows it for them.
 const TITLED_BY_SHELL: string[] = ["orders", "delivery", "live", "brands"];
 // Related pages shown as one menu entry with sections. Each section keeps its own ?tab= id so old links still work.
@@ -94,6 +98,7 @@ const MERGED_PAGES: { label: string; hint: string; sections: { id: AdminTab; lab
   { label: "AI & post settings", hint: "Brand voice, Master Skills, AI keys, video engines and music", sections: [{ id: "post-settings", label: "Posts & Master Skills" }, { id: "integrations", label: "AI, video & music" }] },
   { label: "Shops", hint: "Create shops, choose their pages and pick your main shop", sections: [{ id: "subadmins", label: "Shops" }, { id: "sub-access", label: "Page access" }, { id: "managed-shops", label: "Your managed shops" }] },
   { label: "API & webhooks", hint: "API keys, endpoints and the reel studio connection", sections: [{ id: "api", label: "API keys" }, { id: "reel-webhooks", label: "Reel studio" }] },
+  { label: "Video ads", hint: "Make video ads for your shops, and review seller videos", sections: [{ id: "video-ads", label: "Review & queue" }, { id: "make-video-ads", label: "Make video ads" }] },
 ];
 const mergedFor = (tab: string) => MERGED_PAGES.find((m) => m.sections.some((x) => x.id === tab));
 const HIDDEN_IN_MENU = new Set<string>(MERGED_PAGES.flatMap((m) => m.sections.slice(1).map((x) => x.id)));
@@ -180,7 +185,7 @@ const AdminPanel = () => {
     ...managedShops.filter((x) => x.user_id !== mainShopOwnerId && x.user_id !== user?.id),
   ];
   const targetOwnerId = (pickerShops.some((x) => x.user_id === pickedShopId) ? pickedShopId : pickerShops[0]?.user_id) || mainShopOwnerId || null;
-  const showShopPicker = ["links", "products", "own-products"].includes(activeTab);
+  const showShopPicker = ["links", "products", "own-products", "shop-looks", "make-video-ads"].includes(activeTab);
 
   // All curator shops (used to group the admin product list by store)
   const { data: allShops } = useQuery({
@@ -975,6 +980,7 @@ const AdminPanel = () => {
       { id: "categories", label: "Categories", icon: Tag, hint: "Product categories" },
       { id: "brands", label: "Brands", icon: Tag, hint: "Brands and logos" },
       { id: "expired", label: "Expired deals", icon: AlertCircle, hint: "Hidden deals and price checks" },
+      { id: "watchdog", label: "Deal watchdog", icon: Zap, hint: "Amazon price drops, stock alerts and Hot Deals" },
     ] },
     { title: "Import sources", icon: Globe, items: [
       { id: "amazon-account", label: "Amazon", icon: Store, hint: "Amazon Associates connection" },
@@ -986,6 +992,7 @@ const AdminPanel = () => {
       { id: "banners", label: "Banners", icon: ImageIcon, hint: "Homepage and in-feed banners" },
       { id: "seasons-moods", label: "Seasons & moods", icon: Sparkles, hint: "Browse-by-season and mood tiles" },
       { id: "merchandising", label: "Merchandising", icon: Sparkles, hint: "Featured and boosted homepage products" },
+      { id: "shop-looks", label: "Shop the Look", icon: Layers3, hint: "Curated 2–5 product bundles for each shop" },
       { id: "growth", label: "Sales & growth", icon: TrendingUp, hint: "Promo codes, flash sales, customers, payouts, activity log" },
       { id: "card-design", label: "Card design", icon: LayoutDashboard, hint: "How product cards look" },
       { id: "live", label: "Live shows", icon: Radio, hint: "Official Curator District live shows" },
@@ -1015,6 +1022,8 @@ const AdminPanel = () => {
       { id: "n8n", label: "n8n automation", icon: Workflow, hint: "Run n8n workflows on new products" },
       { id: "api", label: "API & webhooks", icon: Plug, hint: "API keys and endpoints" },
       { id: "reel-webhooks", label: "Reel studio", icon: Film, hint: "Send products to the reel studio" },
+      { id: "video-ads", label: "Video ads", icon: Film, hint: "Make video ads for your shops, approve and check seller videos" },
+      { id: "make-video-ads", label: "Make video ads", icon: Film, hint: "Make video ads for your own shops" },
       { id: "meta", label: "Meta & AI agents", icon: Plug, hint: "Instagram import and AI agent access" },
       { id: "integrations", label: "AI & video providers", icon: Sparkles, hint: "Video engines, music and AI keys" },
     ] },
@@ -1580,6 +1589,8 @@ const AdminPanel = () => {
           {activeTab === "api" && <ApiWebhooksTab />}
           {activeTab === "meta" && <MetaIntegrationTab />}
           {activeTab === "reel-webhooks" && <ReelWebhooksTab />}
+          {activeTab === "video-ads" && <VideoAdsAdminTab />}
+          {activeTab === "make-video-ads" && user && <VideoAdsTab key={targetOwnerId || user.id} userId={user.id} products={(products ?? []).filter((p: any) => (p.ownerId ?? p.owner_id) === (targetOwnerId || user.id))} />}
           {activeTab === "whatsapp" && <WhatsAppTab />}
 
           {activeTab === "integrations" && <IntegrationsTab />}
@@ -1591,12 +1602,14 @@ const AdminPanel = () => {
           {activeTab === "page-analytics" && <PageAnalyticsTab />}
           {activeTab === "curators" && <CuratorAppsTab />}
           {activeTab === "expired" && <ExpiredProductsTab />}
+          {activeTab === "watchdog" && <DealWatchdogTab />}
           {activeTab === "card-design" && <CardDesignTab />}
           {activeTab === "enhance-prompts" && <EnhancePromptsTab />}
           {activeTab === "orders" && <OrdersManager />}
           {activeTab === "own-products" && user && <OwnProductTab key={targetOwnerId || user.id} ownerId={targetOwnerId || user.id} />}
           {activeTab === "growth" && <GrowthTab products={products ?? []} />}
           {activeTab === "merchandising" && <MerchandisingTab products={products ?? []} userId={user?.id} isAdmin />}
+          {activeTab === "shop-looks" && <ShopTheLookTab products={products ?? []} ownerId={targetOwnerId} />}
           {activeTab === "delivery" && user && <StoreDeliveryTab ownerId={user.id} />}
 
           {/* Linktree Sync */}

@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -6,12 +7,13 @@ import { useSubadminProfile, useSubadminProducts, rewriteAffiliateTag } from "@/
 import { useCategories } from "@/hooks/useData";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShoppingBag, LogOut, Package, Settings, BarChart3, Plus, Loader2, Trash2, ExternalLink, Link2, Globe, Video, Download, Instagram, Upload, Sparkles, Wand2, Bot, Truck, Radio } from "lucide-react";
+import { ShoppingBag, LogOut, Package, Settings, BarChart3, Plus, Loader2, Trash2, ExternalLink, Link2, Globe, Video, Download, Instagram, Upload, Sparkles, Wand2, Bot, Truck, Radio, Clapperboard } from "lucide-react";
 import AiProductChatTab from "@/components/admin/AiProductChatTab";
 import AiPostPublishButton from "@/components/admin/AiPostPublishButton";
 import OrdersManager from "@/components/admin/OrdersManager";
 import StoreDeliveryTab from "@/components/admin/StoreDeliveryTab";
 import SocialAccountsTab from "@/components/subadmin/SocialAccountsTab";
+import VideoAdsTab from "@/components/subadmin/VideoAdsTab";
 import MerchandisingTab from "@/components/admin/MerchandisingTab";
 import LiveShowsTab from "@/components/subadmin/LiveShowsTab";
 import PodProductForm from "@/components/subadmin/PodProductForm";
@@ -19,7 +21,7 @@ import ShopPrintAccounts from "@/components/subadmin/ShopPrintAccounts";
 import MetaIntegrationTab from "@/components/admin/MetaIntegrationTab";
 import BookPrintSetup from "@/components/admin/BookPrintSetup";
 
-type TabId = "products" | "add" | "ai" | "social" | "import" | "orders" | "delivery" | "analytics" | "socials" | "live" | "merchandising" | "settings" | "print-accounts" | "instagram";
+type TabId = "products" | "add" | "ai" | "social" | "video-ads" | "import" | "orders" | "delivery" | "analytics" | "socials" | "live" | "merchandising" | "settings" | "print-accounts" | "instagram";
 
 export default function SubadminPanel() {
   const { user, loading, signOut } = useAuth();
@@ -104,8 +106,8 @@ export default function SubadminPanel() {
   const allowedTabs = useMemo<TabId[]>(() => {
     const allowed = profile?.allowed_pages?.length
       ? profile.allowed_pages
-      : ["products", "add", "ai", "social", "import", "analytics", "socials", "live", "merchandising", "settings"];
-    const order: TabId[] = ["products", "add", "ai", "social", "import", "instagram", "print-accounts", "orders", "delivery", "analytics", "socials", "live", "merchandising", "settings"];
+      : ["products", "add", "ai", "social", "video-ads", "import", "analytics", "socials", "live", "merchandising", "settings"];
+    const order: TabId[] = ["products", "add", "ai", "social", "video-ads", "import", "instagram", "print-accounts", "orders", "delivery", "analytics", "socials", "live", "merchandising", "settings"];
     const isOwn = (profile as any)?.store_type === "own";
     return order.filter((t) => {
       if (t === "products" || t === "settings") return true;
@@ -408,6 +410,7 @@ export default function SubadminPanel() {
     add: { label: "Add Product", icon: Plus },
     ai: { label: "Product Assistant", icon: Bot },
     social: { label: "Social Posts", icon: Video },
+    "video-ads": { label: "Make video ads", icon: Clapperboard },
     import: { label: "Auto-Import", icon: Download },
     "print-accounts": { label: "Print accounts", icon: Package },
     instagram: { label: "Instagram", icon: Package },
@@ -432,6 +435,9 @@ export default function SubadminPanel() {
             <Link to={`/shop/${profile.shop_slug}`} className="text-[10px] text-muted-foreground hover:text-primary flex items-center gap-1">
               <Globe className="h-3 w-3" /> /shop/{profile.shop_slug}
             </Link>
+            <button type="button" onClick={() => { navigator.clipboard?.writeText(`${PUBLIC_SITE_URL}/c/${profile.shop_slug}`).then(() => toast({ title: "Bio link copied", description: "Paste it into your Instagram or TikTok bio." }), () => toast({ title: "Copy this link", description: `${PUBLIC_SITE_URL}/c/${profile.shop_slug}` })); }} className="text-[10px] text-primary hover:underline">
+              Copy link-in-bio page
+            </button>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
@@ -661,6 +667,8 @@ export default function SubadminPanel() {
               </div>
             </div>
           )}
+
+          {tab === "video-ads" && <VideoAdsTab userId={user.id} products={products ?? []} />}
 
           {tab === "import" && (
             <div className="max-w-3xl space-y-4">

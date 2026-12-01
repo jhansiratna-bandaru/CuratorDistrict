@@ -77,6 +77,7 @@ const BrandHeader = () => {
     {
       label: "Discover",
       items: [
+        { label: "Shop the Look", to: "/looks", hint: "Complete edits from every curator" },
         { label: "Categories", to: "/search?q=", hint: "Browse the full catalogue" },
         { label: "Guided Discovery", to: "/ai", hint: "Let AI find your match" },
       ],

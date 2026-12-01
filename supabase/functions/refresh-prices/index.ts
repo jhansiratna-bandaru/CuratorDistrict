@@ -190,14 +190,14 @@ Deno.serve(async (req) => {
           const hasDiscount =
             expiryMode === "out_of_stock" ? true : discountPct >= minDiscountPct;
           if (!hasDiscount) {
-            // Price is live but no discount → treat as expired deal (price still refreshed)
+            // Price is live but no discount → expire the deal without falsely reporting a stockout.
             await supabase
               .from("platform_listings")
               .update({
                 price,
                 original_price: newOriginal > price ? newOriginal : null,
                 price_fetched_at: new Date().toISOString(),
-                in_stock: false,
+                in_stock: true,
               } as any)
               .eq("id", l.id);
             updated++;

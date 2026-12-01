@@ -12,6 +12,8 @@ import ExtensionCTA from "@/components/ExtensionCTA";
 import CollabSection from "@/components/CollabSection";
 import AiDiscoveryStrip from "@/components/AiDiscoveryStrip";
 import SeasonalEdit from "@/components/SeasonalEdit";
+import TrendingLooksSection from "@/components/TrendingLooksSection";
+import PriceDropsSection from "@/components/PriceDropsSection";
 import { Link } from "react-router-dom";
 
 const Index = () => {
@@ -29,6 +31,8 @@ const Index = () => {
             </>
           }
         />
+        <TrendingLooksSection />
+        <PriceDropsSection />
         <SeasonalEdit />
         <FeaturedCurators />
         <ShopByCategoryTiles />

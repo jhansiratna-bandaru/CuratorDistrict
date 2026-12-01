@@ -4,6 +4,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useSubadminBySlug, useSubadminProducts } from "@/hooks/useSubadmin";
 import { processProduct } from "@/lib/productHelpers";
 import CollectionProductGrid from "@/components/CollectionProductGrid";
+import ShopTheLookSection, { type ShopLook } from "@/components/ShopTheLookSection";
 import BrandHeader from "@/components/BrandHeader";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import SideMenu from "@/components/SideMenu";
@@ -99,6 +100,7 @@ export default function SubshopPage() {
   });
 
   const curated = (curatedCollections || []).filter((c: any) => c.productIds.length > 0);
+  const shopLooks: ShopLook[] = curated.filter((c: any) => c.productIds.length >= 2 && c.productIds.length <= 5);
 
   // Build categories from products (with counts)
   const collections = useMemo(() => {
@@ -482,6 +484,18 @@ export default function SubshopPage() {
             </div>
           ) : (
             <>
+              {activeTab === "shop" && (
+                <ShopTheLookSection
+                  looks={shopLooks}
+                  products={processed}
+                  onShopLook={(look) => {
+                    setActiveCat("all");
+                    setActiveCollection(look.id);
+                    scrollToProducts();
+                  }}
+                />
+              )}
+
               {activeTab === "collections" && curatedTiles.length > 0 && (
                 <section className="mb-10">
                   <div className="flex items-end justify-between mb-4">

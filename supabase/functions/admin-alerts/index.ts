@@ -29,17 +29,24 @@ Deno.serve(async (req) => {
     if (!(await senderStatus(db)).sender_ready) return json({ skipped: "sending off" });
 
     const since = new Date(Date.now() - 2 * 864e5).toISOString();
-    const [apps, orders, subs, failed] = await Promise.all([
+    const [apps, orders, subs, failed, watchdog] = await Promise.all([
       prefs.new_application ? db.from("curator_applications").select("id, full_name, email, desired_shop_name, created_at").gte("created_at", since).limit(50) : { data: [] },
       prefs.new_order ? db.from("orders").select("id, order_number, customer_name, total, currency, updated_at").eq("payment_status", "paid").gte("updated_at", since).limit(50) : { data: [] },
       prefs.new_subscriber ? db.from("email_subscribers").select("id, email, created_at").gte("created_at", since).limit(50) : { data: [] },
       prefs.failed_email ? db.from("admin_email_messages").select("id, recipient_email, subject, created_at").eq("status", "failed").neq("audience", "alert").gte("created_at", since).limit(50) : { data: [] },
+      prefs.deal_watchdog ? db.from("deal_watchdog_events").select("id, kind, previous_price, current_price, drop_percent, created_at, products(title)").gte("created_at", since).limit(50) : { data: [] },
     ]);
     const all: AlertEvent[] = [
       ...((apps.data || []) as any[]).map((a) => ({ key: `app:${a.id}`, kind: "new_application" as const, at: a.created_at, line: `${a.full_name} (${a.email}) applied${a.desired_shop_name ? ` for “${a.desired_shop_name}”` : ""}` })),
       ...((orders.data || []) as any[]).map((o) => ({ key: `order:${o.id}`, kind: "new_order" as const, at: o.updated_at, line: `Order ${o.order_number} from ${o.customer_name} — ${o.currency} ${Number(o.total).toFixed(2)}` })),
       ...((subs.data || []) as any[]).map((s) => ({ key: `sub:${s.id}`, kind: "new_subscriber" as const, at: s.created_at, line: `${s.email} subscribed to deal alerts` })),
       ...((failed.data || []) as any[]).map((m) => ({ key: `mail:${m.id}`, kind: "failed_email" as const, at: m.created_at, line: `“${m.subject}” to ${m.recipient_email} was not sent` })),
+      ...((watchdog.data || []) as any[]).map((d) => ({
+        key: `deal:${d.id}`, kind: "deal_watchdog" as const, at: d.created_at,
+        line: d.kind === "price_drop"
+          ? `${d.products?.title || "Amazon product"} dropped ${Number(d.drop_percent || 0).toFixed(1)}% (${Number(d.previous_price).toFixed(2)} → ${Number(d.current_price).toFixed(2)})`
+          : `${d.products?.title || "Amazon product"} is ${d.kind === "out_of_stock" ? "out of stock" : "back in stock"}`,
+      })),
     ];
     const candidates = selectEvents(all, prefs);
     if (!candidates.length) return json({ sent: 0 });

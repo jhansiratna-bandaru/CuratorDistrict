@@ -134,6 +134,27 @@
       "when": 1795355540871,
       "tag": "0018_flash_sales_public_and_promo_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795862678690,
+      "tag": "0019_add_amazon_deal_watchdog",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795866247578,
+      "tag": "0020_public_price_drops",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796128589715,
+      "tag": "0021_seller_video_ads",
+      "breakpoints": true
     }
   ]
 }
